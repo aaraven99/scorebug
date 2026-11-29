@@ -24,6 +24,7 @@
         <a href="https://github.com/aaraven99/scorebug" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </header>
+    <div id="desktop-update-notice" class="desktop-update-notice" role="status" aria-live="polite" hidden><span class="desktop-update-notice-mark" aria-hidden="true">↑</span><span id="desktop-update-notice-text"></span><button id="desktop-update-restart" type="button" class="primary-button" hidden>Restart to update</button></div>
 
     <nav class="app-tabs" role="tablist" aria-label="Scorebug sections">
       <button id="tab-watch" type="button" role="tab" aria-selected="true" aria-controls="view-watch" tabindex="0" data-app-view="watch">Watch</button>
@@ -39,11 +40,7 @@
           <a id="standby-button" class="standby-shortcut" href="/standby.html"><span class="standby-shortcut-icon" aria-hidden="true">↗</span><span><strong>Phone Standby</strong><small>Follow up to four games</small></span></a>
         </div>
 
-        <section class="watch-pickers" aria-label="Choose a league and game">
-          <div class="watch-picker league-picker">
-            <label for="league-select">League</label>
-            <div class="league-select-row"><select id="league-select" aria-describedby="coverage-note"></select><button type="button" id="favorite-current-league" class="style-favorite-button" aria-pressed="false" aria-label="Favorite this league" title="Add to favorite leagues"></button></div>
-          </div>
+        <section class="watch-pickers" aria-label="Choose a game">
           <details id="other-games" class="game-picker-details">
             <summary>Choose a game <span id="games-count">Schedule and dates</span></summary>
             <section class="game-picker" aria-labelledby="game-panel-title">
@@ -76,7 +73,7 @@
           <p id="selection-mode" class="selection-mode">Automatic follows an active game. Choose a matchup to pin it.</p>
           <div class="watch-feed-grid">
             <section class="watch-feed-column" aria-label="Favorite teams playing now"><h3>Your teams <span id="favorites-count-watch"></span></h3><div id="favorite-games" class="live-games"></div><p id="favorites-message" class="live-games-message" role="status">Add teams in Favorites for a shortcut when they’re playing.</p></section>
-            <section class="watch-feed-column" aria-label="Live games in the selected league"><h3>Selected league</h3><p id="live-games-message" class="live-games-message" role="status">Looking for live games…</p><div id="live-games" class="live-games"></div><button id="other-live-toggle" class="secondary-button other-live-toggle" type="button" aria-expanded="false" aria-controls="other-live-panel" hidden>Show live games in other leagues</button><div id="other-live-panel" class="other-live-panel" hidden><p id="other-live-message" class="live-games-message" role="status" aria-live="polite">Checking other leagues for live games…</p><div id="other-live-games" class="live-games" aria-label="Live games in other leagues"></div></div></section>
+            <section class="watch-feed-column" aria-label="Live games in the selected league"><div class="watch-feed-column-heading"><h3>Selected league</h3><div class="league-select-row watch-league-select-row"><label class="sr-only" for="league-select">Change selected league</label><select id="league-select" aria-label="Change selected league" aria-describedby="coverage-note"></select><button type="button" id="favorite-current-league" class="style-favorite-button" aria-pressed="false" aria-label="Favorite this league" title="Add to favorite leagues"></button></div></div><p id="live-games-message" class="live-games-message" role="status">Looking for live games…</p><div id="live-games" class="live-games"></div><button id="other-live-toggle" class="secondary-button other-live-toggle" type="button" aria-expanded="false" aria-controls="other-live-panel" hidden>Show live games in other leagues</button><div id="other-live-panel" class="other-live-panel" hidden><p id="other-live-message" class="live-games-message" role="status" aria-live="polite">Checking other leagues for live games…</p><div id="other-live-games" class="live-games" aria-label="Live games in other leagues"></div></div></section>
           </div>
         </section>
 

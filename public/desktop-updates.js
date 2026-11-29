@@ -31,7 +31,7 @@ function statusText(state) {
   }
 }
 
-export function mountDesktopUpdates(root, bridge = window.scorebugDesktop) {
+export function mountDesktopUpdates(root, bridge = window.scorebugDesktop, onState = () => {}) {
   if (!root) return () => {};
   root.hidden = !bridge;
   if (!bridge) return () => {};
@@ -68,8 +68,8 @@ export function mountDesktopUpdates(root, bridge = window.scorebugDesktop) {
   }
   function accept(value) {
     const next = updateState(value);
-    if (!next) return false;
-    state = next; failure = ''; render(); return true;
+    if (!next) { onState(null); return false; }
+    state = next; failure = ''; onState(state); render(); return true;
   }
   async function readState() {
     const startedAt = revision;
@@ -107,6 +107,7 @@ export function mountDesktopUpdates(root, bridge = window.scorebugDesktop) {
   } else render();
   return () => {
     disposed = true;
+    onState(null);
     check.removeEventListener('click', onCheck);
     restart.removeEventListener('click', onRestart);
     automatic.removeEventListener('change', onAutomatic);

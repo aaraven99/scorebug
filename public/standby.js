@@ -1,5 +1,6 @@
 import { renderScorebug } from './scorebug.js';
 import { getLeague, leagueGroups, sportFor } from './sports.js';
+import { leagueLogoPath } from './league-assets.js';
 import { styleDescription } from './scorebug-styles.js';
 import { styleOptionGroups, styleOptionLabel } from './style-favorites.js';
 import { selectGame, activeGames, feedIsStale, checkedAgo, gameLabel } from './score-client.js';
@@ -204,7 +205,7 @@ function setLifecycle(active) {
 
 for (const group of leagueGroups()) {
   const optgroup = document.createElement('optgroup'); optgroup.label = group.label;
-  for (const league of group.leagues) optgroup.append(new Option(league.name, league.id)); $('slot-league').append(optgroup);
+  for (const league of group.leagues) { const option=new Option(league.name,league.id);option.dataset.logo=leagueLogoPath(league.id);optgroup.append(option); } $('slot-league').append(optgroup);
 }
 for (const group of styleOptionGroups([])) {
   const optgroup = document.createElement('optgroup'); optgroup.label = group.label;

@@ -2,6 +2,7 @@ import { renderScorebug } from './scorebug.js';
 import { getScorebugStyle, defaultStyleForSport, styleDescription } from './scorebug-styles.js';
 import { referenceForLeague } from './sport-fixtures.js';
 import { leagueGroups, getLeague, normalizeLeague, sportFor } from './sports.js';
+import { leagueLogoPath } from './league-assets.js';
 import { normalizeFavorites, normalizeFavoriteStyleIds, normalizeFavoriteLeagueIds, gameLeague, normalizeRacingRows, MIN_RACING_ROWS, MAX_RACING_ROWS } from './preferences-model.js';
 import { toggleFavoriteStyleIds, styleOptionGroups, styleOptionLabel, filterScorebugStyles } from './style-favorites.js';
 import { localTeamLogo } from './team-assets.js';
@@ -446,7 +447,7 @@ const previewDetails=attachDetailsHover($('scorebug-preview'),{enabled:()=>!refe
 function addLeagueOptions(select){
   for(const group of leagueGroups()){
     const optgroup=document.createElement('optgroup');optgroup.label=group.label;optgroup.dataset.leagueGroup=group.id;
-    for(const item of group.leagues)optgroup.append(new Option(item.name,item.id));select.append(optgroup);
+    for(const item of group.leagues){const option=new Option(item.name,item.id);option.dataset.logo=leagueLogoPath(item.id);optgroup.append(option);}select.append(optgroup);
   }
 }
 addLeagueOptions($('league-select'));
@@ -551,6 +552,10 @@ if (desktop) {
   $('floating-copy').textContent = 'Transparent and always on top. Drop at a side to turn vertical; top and bottom stay horizontal.';
   $('floating-hint').textContent = 'Hover the scorebug for controls, or right-click it for the full menu. Close this settings window to keep watching.';
   $('clean-button').hidden = true;
+  if(navigator.platform.startsWith('Win')){
+    $('standby-button').hidden=true;
+    document.querySelector('[data-settings-link="downloads"]')?.setAttribute('hidden','');
+  }
 } else if (!window.documentPictureInPicture?.requestWindow) {
   $('float-button-label').textContent = 'Open mini window';
   $('floating-hint').textContent = 'Pin it with PowerToys: Win + Ctrl + T. For automatic snapping, use the desktop app.';
@@ -559,9 +564,19 @@ if (!desktop) $('mode-label').textContent = 'Browser window';
 observeSearchableSelects();
 $('taskbar-score-option').hidden=!(desktop&&navigator.platform.startsWith('Win'));
 
-let disposeUpdates=mountDesktopUpdates($('desktop-updates'));
+function renderDesktopUpdateNotice(state){
+  const notice=$('desktop-update-notice'),action=$('desktop-update-restart');
+  const available=desktop&&navigator.platform.startsWith('Win')&&state?.mode==='installed'&&['downloading','ready'].includes(state.status);
+  notice.hidden=!available;
+  if(!available)return;
+  const version=state.availableVersion?` ${state.availableVersion}`:'';
+  $('desktop-update-notice-text').textContent=state.status==='ready'?`Scorebug${version} is ready to install. Restart when you’re ready.`:`Scorebug${version} update is downloading. You can keep watching.`;
+  action.hidden=state.status!=='ready';
+}
+$('desktop-update-restart').addEventListener('click',()=>$('update-restart').click());
+let disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);
 $('other-games').open=Boolean(preferences.date);
 renderPreferences();renderLiveGames();renderDirectory();loadDirectory();activity.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();
 let healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);
 window.addEventListener('pagehide',()=>{poller.stop();datedPoller.stop();favoritesFeed.stop();allLeagueLiveFeed.stop();activity.stop();directoryController?.abort();clearInterval(healthTimer);disposeUpdates();});
-window.addEventListener('pageshow',event=>{if(event.persisted){disposeUpdates=mountDesktopUpdates($('desktop-updates'));activity.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();if(otherLiveExpanded)allLeagueLiveFeed.start(preferences.leagueId);if(favoriteGlobalStarted||$('favorite-editor').open)startFavoriteSearch();else loadDirectory();clearInterval(healthTimer);healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);}});
+window.addEventListener('pageshow',event=>{if(event.persisted){disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);activity.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();if(otherLiveExpanded)allLeagueLiveFeed.start(preferences.leagueId);if(favoriteGlobalStarted||$('favorite-editor').open)startFavoriteSearch();else loadDirectory();clearInterval(healthTimer);healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);}});

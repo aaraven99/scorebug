@@ -11,6 +11,7 @@ import { createScoreAnimations } from './score-animation.js';
 import { createMultiSportEventTracker as createGameEventTracker } from './sport-events.js';
 import { latestPlayText, comparisonMarkup, insightsMarkup, quarterMarkup, playsMarkup, drivesMarkup, playerStatsMarkup, gameInfoMarkup, updateMarkup } from './game-view.js';
 import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
+import { leagueLogoPath } from './league-assets.js';
 
 const $ = (id) => document.getElementById(id);
 const bridge = window.scorebugDesktop;
@@ -145,7 +146,7 @@ onPreferences((next) => { const old = preferences; preferences = next; if (old.d
 function choose(patch) {
   return updatePreferences(patch,{updateURL:true});
 }
-for(const league of LEAGUES)$('center-league-select').add(new Option(league.name,league.id));
+for(const league of LEAGUES){const option=new Option(league.name,league.id);option.dataset.logo=leagueLogoPath(league.id);$('center-league-select').add(option);}
 observeSearchableSelects();
 $('center-league-select').addEventListener('change',event=>choose({leagueId:event.target.value,gameId:null,date:null}));
 $('center-style-select').addEventListener('change',event=>choose({styleId:event.target.value,styleAuto:false}));

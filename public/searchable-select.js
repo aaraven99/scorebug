@@ -3,14 +3,17 @@ const controls = new WeakMap();
 const activeControls = new Set();
 let outsidePointerInstalled = false;
 const escape = (value) => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-function entries(select) { return [...select.options].map(option => ({value:option.value,label:option.textContent.trim(),group:option.parentElement?.tagName==='OPTGROUP'?option.parentElement.label:''})); }
+function entries(select) { return [...select.options].map(option => ({value:option.value,label:option.textContent.trim(),group:option.parentElement?.tagName==='OPTGROUP'?option.parentElement.label:'',logo:/^\/logos\/leagues\/[a-z0-9]+\.png$/.test(option.dataset.logo||'')?option.dataset.logo:''})); }
 function updateList(control, query='') {
   const {select,listbox}=control, needle=query.trim().toLocaleLowerCase();
   const options=entries(select).filter(option=>!needle||`${option.label} ${option.group} ${option.value}`.toLocaleLowerCase().includes(needle));
   listbox.replaceChildren();
   for(const option of options.slice(0,300)){
     const button=document.createElement('button');button.type='button';button.setAttribute('role','option');button.className='searchable-option';button.dataset.value=option.value;button.setAttribute('aria-selected',String(option.value===select.value));
-    button.innerHTML=`<span>${escape(option.label||'No selection')}</span>${option.group?`<small>${escape(option.group)}</small>`:''}`;
+    const main=document.createElement('span');main.className='searchable-option-main';
+    if(option.logo){const image=document.createElement('img');image.className='searchable-option-logo';image.src=option.logo;image.alt='';image.setAttribute('aria-hidden','true');image.addEventListener('error',()=>image.remove(),{once:true});main.append(image);}
+    const label=document.createElement('span');label.textContent=option.label||'No selection';main.append(label);button.append(main);
+    if(option.group){const group=document.createElement('small');group.textContent=option.group;button.append(group);}
     button.addEventListener('mousedown',event=>event.preventDefault());button.addEventListener('click',()=>choose(control,option.value));listbox.append(button);
   }
   if(!options.length){const empty=document.createElement('p');empty.className='searchable-empty';empty.textContent='No matches';listbox.append(empty);}
