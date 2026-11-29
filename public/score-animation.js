@@ -3,7 +3,10 @@ import { teamColor } from './scorebug.js';
 import { isSessionEvent } from './sport-events.js';
 import { sportFor } from './sports.js';
 
-const EXIT_MS = 260;
+// Keep the cleanup grace aligned with the 300ms CSS exit in widget.css. Some
+// WebKit builds report the animation late through getAnimations(), so the
+// fallback timer must not remove the class before its animationend event.
+const EXIT_MS = 300;
 const QUEUE_MAX_AGE_MS = 20000;
 const cleanText = (value, limit = 96) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '';
 
