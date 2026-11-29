@@ -30,7 +30,7 @@ function renderStyleOptions() {
   for (const group of styleOptionGroups(preferences.favoriteStyleIds)) {
     const options = document.createElement('optgroup');
     options.label = group.label;
-    for (const style of group.styles) options.append(new Option(styleOptionLabel(style, group.id === 'favorites'), style.id));
+    for (const style of group.styles) options.append(new Option(styleOptionLabel(style), style.id));
     select.append(options);
   }
 }

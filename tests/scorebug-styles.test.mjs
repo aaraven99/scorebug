@@ -8,18 +8,23 @@ const nba={...referenceGame,id:'nba:123',leagueId:'nba',sport:'basketball',perio
 const race={id:'f1:999',leagueId:'f1',sport:'racing',kind:'race',state:'in',phase:'live',sessionName:'Sprint qualifying',lap:7,totalLaps:null,flag:'red-flag',entries:[{id:'1',position:1,name:'Lando Norris',abbreviation:'NOR',team:{color:'#F47600'},time:'1:32.735'},{id:'2',position:2,name:'Charles Leclerc',abbreviation:'LEC',team:{color:'#ED1131'},gap:'+0.129'}]};
 
 test('the catalogue covers every score/timing reference and excludes the TV multiview interface',()=>{
- assert.equal(SCOREBUG_STYLES.length,83);
- assert.equal(new Set(SCOREBUG_STYLES.map(s=>s.id)).size,83);
- assert.deepEqual(SCOREBUG_STYLES.map(s=>s.referenceNumber),Array.from({length:84},(_,i)=>i+1).filter(n=>n!==67));
+ assert.equal(SCOREBUG_STYLES.length,84);
+ assert.equal(new Set(SCOREBUG_STYLES.map(s=>s.id)).size,84);
+ const atlasStyles=SCOREBUG_STYLES.filter(style=>Number.isInteger(style.referenceNumber));
+ assert.equal(atlasStyles.length,83);
+ assert.deepEqual(atlasStyles.map(s=>s.referenceNumber),Array.from({length:84},(_,i)=>i+1).filter(n=>n!==67));
  assert.equal(getScorebugStyle('nonexistent').id,DEFAULT_STYLE);
- assert.equal(new Set(SCOREBUG_STYLES.map(style=>style.name)).size,83);
+ assert.equal(new Set(SCOREBUG_STYLES.map(style=>style.name)).size,84);
  for(const style of SCOREBUG_STYLES){
-  assert.ok(style.name&&style.network&&style.era&&style.referencePage);
+  assert.ok(style.name&&style.network&&style.era);
+  if(style.referenceNumber)assert.ok(style.referencePage);
   assert.doesNotMatch(style.name,/\b(?:FOX|CBS|NBC|ESPN|TNT|Netflix|YouTube)\b/i);
  }
  assert.equal(getScorebugStyle('nfl-blades').name,'Blades');
  assert.equal(getScorebugStyle('nfl-cbs-eyebar').name,'Deconstructed Pod');
  assert.equal(defaultStyleForSport('basketball'),'nba-nbc-pods');
+ const pitwall=getScorebugStyle('f1-pitwall');
+ assert.equal(pitwall.name,'Pitwall');assert.equal(pitwall.era,'2026');assert.equal(pitwall.referenceNumber,null);
 });
 
 test('every reference works in normal and side layouts with the selected sport and exact game context',()=>{
@@ -37,6 +42,21 @@ test('every reference works in normal and side layouts with the selected sport a
   for(const side of ['away','home','comparison'])assert.equal((svg.match(new RegExp(`data-details-side="${side}"`,'g'))||[]).length,1,`${style.id} ${orientation} ${side}`);
   const passive=renderScorebug(nba,{styleId:style.id,orientation,interactive:false});
   assert.doesNotMatch(passive,/role="button"|data-details-side=/);
+ }
+});
+
+test('Pitwall presents reported race timing in both layouts without filling gaps with invented data',()=>{
+ const game={...race,circuit:'Albert Park Grand Prix Circuit',lap:23,totalLaps:58,flag:'green',raceControl:[{message:'Track clear'}],entries:[
+  {id:'driver-4',position:1,name:'Lando Norris',number:4,team:{name:'McLaren',color:'#ff8000'},gap:'Leader',interval:null,time:'1:24.312',laps:23,tyre:'medium',stintNumber:2,tyreAgeAtStart:6,qualifyingTimes:['1:21.312','1:20.911','1:20.432']},
+  {id:'driver-1',position:2,name:'Max Verstappen',number:1,team:{name:'Red Bull Racing',color:'#3671c6'},gap:'+1.842',interval:'+1.842',laps:23,status:'Running'}
+ ]};
+ for(const orientation of ['horizontal','vertical']){
+  const svg=renderScorebug(game,{styleId:'f1-pitwall',orientation,idPrefix:`pitwall-${orientation}`});
+  assert.match(svg,/data-style-id="f1-pitwall"/);assert.match(svg,/Albert Park Grand Prix Circuit/);assert.match(svg,/Lap 23 \/ 58/);assert.match(svg,/GREEN FLAG/);
+  assert.match(svg,/Lando Norris/);assert.match(svg,/MEDIUM/);assert.match(svg,/tyre age at stint start 6 laps/i);assert.match(svg,/Q1 1:21\.312/);assert.match(svg,/Q3 1:20\.432/);assert.match(svg,/1:24\.312/);
+  assert.match(svg,/Max Verstappen/);assert.match(svg,/Red Bull Racing/);assert.equal((svg.match(/class="variant-classification-row"/g)||[]).length,2);
+  assert.doesNotMatch(svg,/DRS|SECTOR 1|SECTOR 2|SECTOR 3|AGE@START 23L/);
+  assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
  }
 });
 

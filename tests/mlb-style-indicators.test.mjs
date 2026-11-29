@@ -4,7 +4,7 @@ import { renderScorebug } from '../public/scorebug.js';
 import { SCOREBUG_STYLES } from '../public/scorebug-styles.js';
 import { referenceForLeague } from '../public/sport-fixtures.js';
 
-test('all 83 styles preserve the live baseball count, outs and base occupancy in both orientations',()=>{
+test('every style preserves the live baseball count, outs and base occupancy in both orientations',()=>{
   const game={...referenceForLeague('mlb'),id:'mlb:401001',period:7,situation:{half:'top',balls:2,strikes:1,outs:1,onFirst:true,onSecond:false,onThird:true}};
   for(const style of SCOREBUG_STYLES)for(const orientation of ['horizontal','vertical']){
     const svg=renderScorebug(game,{styleId:style.id,orientation,idPrefix:'baseball-check'}),context=`${style.id}/${orientation}`;

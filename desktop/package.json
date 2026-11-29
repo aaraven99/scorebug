@@ -1,8 +1,8 @@
 {
   "name": "scorebug-desktop",
-  "version": "2.1.6",
+  "version": "2.1.7",
   "private": true,
-  "description": "Live sports scores, favorite teams and broadcast styles in a floating desktop companion.",
+  "description": "Live sports scores, favorite teams and original fan styles in a floating desktop companion.",
   "productName": "Scorebug",
   "main": "main.cjs",
   "author": "Aarav Shah",

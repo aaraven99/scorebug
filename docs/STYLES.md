@@ -4,9 +4,9 @@ Choose a sport first, then a style. The sport controls the score, clock, statist
 
 Click the star beside **Scorebug style** to save the current look, or star any card in **Browse styles**. Saved looks appear in **Favorite styles** for quick switching. Turn on **Favorites only** in the browser to see just those cards; search and the **All sports** filter still work. Starring a card saves it without changing your game or active style. Click its name or preview to use it.
 
-These responsive styles are inspired by the 83 score and timing layouts in the Scorebug Reference Atlas. The dates identify the reference era. Rows marked “example” give the date of that example. Scorebug uses its own layouts and licensed open fonts. Normal and Side views both support the full catalogue.
+These responsive styles include 83 score and timing layouts inspired by the Scorebug Reference Atlas, plus the original Pitwall timing tower. The dates identify the reference era. Rows marked “example” give the date of that example. Scorebug uses its own layouts and licensed open fonts. Normal and Side views both support the full catalogue.
 
-The atlas’s F1 TV Multiview reference (67) is a video-viewing interface. Timing styles 60–66 provide the scorebug portion; the app does not include broadcast video or onboard footage.
+The atlas’s multiview reference (67) is a video-viewing interface. Timing styles 60–66 provide the scorebug portion; the app does not include broadcast video or onboard footage.
 
 ## Reference catalogue
 
@@ -95,6 +95,8 @@ The atlas’s F1 TV Multiview reference (67) is a video-viewing interface. Timin
 | Golf-Position Tower | 2023 | 37 |
 | Volleyball-Sets and Points | 2023 | 38 |
 | Volleyball-Two-Tone Pods | 2024 | 38 |
+
+**Pitwall · 2026** is an original Scorebug timing design. It shows the reported session, circuit, lap, flag, driver order, gaps, intervals, tyre and stint data, and qualifying times when supplied.
 
 ## Adapting layouts
 

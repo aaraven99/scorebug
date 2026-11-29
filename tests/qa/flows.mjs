@@ -8,6 +8,8 @@ import { runExtraFlows } from './extra-flows.mjs';
 import { runDelayedReloadFlow } from './delayed-reload.mjs';
 import { observeBrowserErrors, finalizeBrowserErrors } from './browser-diagnostics.mjs';
 
+async function appView(page,view){await page.locator(`[data-app-view="${view}"]`).click();await page.waitForFunction(value=>document.querySelector(`[data-app-panel="${value}"]`)?.hidden===false&&document.querySelector(`[data-app-view="${value}"]`)?.getAttribute('aria-selected')==='true',view);}
+
 // Instrument only long-lived global targets. DOM listeners on replaced cards are
 // expected to disappear with those nodes and are not called leaks by this suite.
 function installMetrics(){
@@ -132,29 +134,42 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     const {context,net}=await makeContext(),page=await context.newPage();makeSearchAware(page);activePage=page;
     await page.goto(baseURL);await waitBoard(page,'#scorebug-preview svg.scorebug','nfl');
     const originalMetrics=await page.evaluate(()=>window.__qaMetrics());
+    await check(`p${pass}:section-navigation-and-keyboard`,async()=>{
+      equal(await page.locator('#tab-watch').getAttribute('aria-selected'),'true');
+      await appView(page,'styles');truth(await page.locator('[data-app-panel="styles"]').isVisible());truth(await page.locator('[data-app-panel="watch"]').isHidden());
+      await page.locator('#tab-styles').focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>document.querySelector('#tab-favorites').getAttribute('aria-selected')==='true');
+      truth(await page.locator('[data-app-panel="favorites"]').isVisible());
+      await page.keyboard.press('End');await page.waitForFunction(()=>document.querySelector('#tab-settings').getAttribute('aria-selected')==='true');truth(await page.locator('[data-app-panel="settings"]').isVisible());
+      await page.keyboard.press('Home');await page.waitForFunction(()=>document.querySelector('#tab-watch').getAttribute('aria-selected')==='true');
+      truth(await page.locator('[data-app-panel="watch"]').isVisible());
+    });
     await check(`p${pass}:all-league-style-dropdowns`,async()=>{
       equal(await page.locator('#league-select option').count(),LEAGUES.length,'All supported leagues are selectable');
       await page.locator('#league-select-search').fill('Premier');await page.locator('#league-select-options [data-value="epl"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','epl');
+      await appView(page,'styles');
       await page.locator('#style-select-search').fill('Blades');await page.locator('#style-select-options [data-value="nfl-blades"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','epl','nfl-blades');
       equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'false');await page.locator('#style-browser-toggle').click();equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'true');await page.locator('#style-browser-toggle').click();
+      await appView(page,'watch');
       for(const league of LEAGUES){
         await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg.scorebug',league.id);
+        await appView(page,'styles');
         const options=await page.locator('#style-select option').evaluateAll(nodes=>nodes.map(node=>node.value));
         equal(new Set(options).size,SCOREBUG_STYLES.length,`${league.id}: all style IDs are selectable`);
         const styles=engine==='webkit'?SCOREBUG_STYLES.filter((_,index)=>index%9===0||index===SCOREBUG_STYLES.length-1):SCOREBUG_STYLES;
         for(const style of styles){await page.selectOption('#style-select',style.id);await waitBoard(page,'#scorebug-preview svg.scorebug',league.id,style.id);const current=await prefs(page);equal([current.leagueId,current.styleId],[league.id,style.id]);result.dropdownSelections++;}
+        await appView(page,'watch');
       }
       equal(await page.evaluate(()=>window.__qaHistoryErrors),[],'Rapid real dropdown changes must not exceed the browser History API limit');
     });
     await check(`p${pass}:favorite-style-keyboard-and-persistence`,async()=>{
-      await page.selectOption('#league-select','nba');await page.selectOption('#style-select','nfl-blades');await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');
+      await appView(page,'watch');await page.selectOption('#league-select','nba');await appView(page,'styles');await page.selectOption('#style-select','nfl-blades');await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');
       equal((await page.locator('#style-select option:checked').textContent()).trim(), 'Blades (2020–2022)');
       const before=await prefs(page);await page.locator('#favorite-current-style').focus();await page.keyboard.press('Space');
       await page.waitForFunction(()=>document.querySelector('#favorite-current-style').getAttribute('aria-pressed')==='true');
       const next=await prefs(page);equal(next.favoriteStyleIds,['nfl-blades']);equal([next.leagueId,next.gameId,next.styleId,next.styleAuto],[before.leagueId,before.gameId,before.styleId,before.styleAuto]);
-      equal((await page.locator('#style-select option:checked').textContent()).trim(), 'Blades');
-      equal((await page.locator('[data-pick-style="nfl-blades"]').textContent()).trim(), 'Blades');
-      await page.reload();await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');equal((await prefs(page)).favoriteStyleIds,['nfl-blades']);
+      equal((await page.locator('#style-select option:checked').textContent()).trim(), 'Blades (2020–2022)');
+      equal((await page.locator('[data-pick-style="nfl-blades"]').textContent()).trim(), 'Blades · 2020–2022');
+      await page.reload();await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');await appView(page,'styles');equal((await prefs(page)).favoriteStyleIds,['nfl-blades']);
       await page.locator('#style-browser-toggle').click();
       equal((await page.locator('.style-card[data-style-id="nfl-blades"] small').textContent()).trim(), '2020–2022');
       await page.locator('#favorite-styles-only').check();equal(await page.locator('.style-card').count(),1);
@@ -164,7 +179,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await page.locator('#favorite-styles-only').uncheck();await page.locator('#style-browser-toggle').click();
     });
     await check(`p${pass}:global-directory-search-and-favorites`,async()=>{
-      await page.locator('#favorite-editor > summary').click();await page.locator('#favorite-search').fill('Chicago Bears');
+      await appView(page,'favorites');await page.locator('#favorite-editor-toggle').click();await page.locator('#favorite-search').fill('Chicago Bears');
       await page.waitForFunction(()=>document.querySelector('#favorite-directory-status')?.textContent.includes('30 of 30'),null,{timeout:20000});
       await page.evaluate(async()=>{await(await import('/score-client.js')).updatePreferences({autoFavoriteTeams:false});});
       const before=await prefs(page),teamRequests=net.requests.filter(request=>request.kind==='teams').length;let saved=0;
@@ -192,7 +207,9 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await browse.locator('#favorite-current-league').click();
       await browse.waitForFunction(()=>document.querySelector('#favorite-current-league').getAttribute('aria-pressed')==='true');
       equal(JSON.parse(await browse.evaluate(()=>localStorage.getItem('scorebug.favorite-leagues.v1'))),['nba']);
+      await appView(browse,'favorites');
       truth(await browse.locator('[data-favorite-league-id="nba"]').isVisible(),'Saved leagues remain available as quick picks');
+      await appView(browse,'watch');
       await browse.locator('#other-live-toggle').click();
       await browse.waitForFunction(()=>document.querySelectorAll('#other-live-games .live-game').length>0);
       await browse.waitForFunction(()=>document.querySelector('#other-live-message').textContent.includes('across other leagues'));
@@ -202,10 +219,11 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       const liveRow=browse.locator('#other-live-games .live-game').first();await liveRow.click();
       await browse.waitForFunction(()=>{const p=JSON.parse(localStorage.getItem('scorebug.preferences.v2')||'{}');return p.leagueId!=='nba'&&p.gameId;});
       const picked=await prefs(browse);equal(picked.leagueId,picked.gameId.includes(':')?picked.gameId.split(':')[0]:'nfl','Choosing a cross-league game updates its league and pinned game together');
-      await browse.locator('[data-favorite-league-id="nba"]').click();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
+      await appView(browse,'favorites');await browse.locator('[data-favorite-league-id="nba"]').click();await appView(browse,'watch');await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
+      await appView(browse,'settings');
       await browse.locator('#dark-mode-toggle').check();await browse.waitForFunction(()=>document.body.dataset.theme==='dark');
       equal((await prefs(browse)).darkMode,true);await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
-      await browse.waitForFunction(()=>document.body.dataset.theme==='dark'&&document.querySelector('#dark-mode-toggle').checked);
+      await appView(browse,'settings');await browse.waitForFunction(()=>document.body.dataset.theme==='dark'&&document.querySelector('#dark-mode-toggle').checked);
       if(pass===1)await screenshot(browse,'settings-dark-mode');
       await browse.locator('#auto-favorite-teams-toggle').uncheck();equal((await prefs(browse)).autoFavoriteTeams,false);await browse.locator('#auto-favorite-teams-toggle').check();equal((await prefs(browse)).autoFavoriteTeams,true);
       await browse.locator('#dark-mode-toggle').uncheck();await browse.waitForFunction(()=>document.body.dataset.theme==='light');
@@ -226,21 +244,23 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await run(true);await run(false);
     });
     await check(`p${pass}:popout-shared-style-side-rows-and-game-center`,async()=>{
-      await page.selectOption('#league-select','nba');await page.selectOption('#style-select','nfl-blades');await page.locator('button[data-orientation="vertical"]').click();
+      await appView(page,'watch');await page.selectOption('#league-select','nba');await appView(page,'styles');await page.selectOption('#style-select','nfl-blades');await appView(page,'settings');await page.locator('button[data-orientation="vertical"]').click();await appView(page,'watch');
       const popupPromise=context.waitForEvent('page');await page.locator('#clean-button').click();const popup=await popupPromise;await popup.waitForLoadState('domcontentloaded');await waitBoard(popup,'svg.scorebug','nba','nfl-blades');equal(await popup.locator('svg.scorebug').getAttribute('data-orientation'),'vertical');
       equal((await popup.locator('.widget-settings-button').textContent()).trim(),'Settings','The floating widget uses a quiet text Settings control');truth(await popup.locator('.widget-settings-button').isVisible());
-      await page.selectOption('#style-select','nfl-cbs-deconstructed');await waitBoard(popup,'svg.scorebug','nba','nfl-cbs-deconstructed');
-      await page.selectOption('#league-select','f1');await waitBoard(popup,'svg.scorebug','f1');await page.locator('#racing-rows').fill('22');await page.locator('#racing-rows').dispatchEvent('input');
+      await appView(page,'styles');await page.selectOption('#style-select','nfl-cbs-deconstructed');await waitBoard(popup,'svg.scorebug','nba','nfl-cbs-deconstructed');
+      await appView(page,'watch');await page.selectOption('#league-select','f1');await waitBoard(popup,'svg.scorebug','f1');await appView(page,'styles');await page.locator('#racing-rows').fill('22');await page.locator('#racing-rows').dispatchEvent('input');
       await popup.waitForFunction(()=>document.querySelectorAll('.variant-classification-row').length===22);
       await popup.reload();await popup.waitForFunction(()=>document.querySelectorAll('.variant-classification-row').length===22);equal((await prefs(popup)).racingRows,22);
+      await appView(page,'watch');
       const centerPromise=context.waitForEvent('page');await page.locator('#game-center-button').click();const center=await centerPromise;await center.waitForLoadState('domcontentloaded');await waitBoard(center,'#center-scorebug svg','f1');truth((await center.locator('#center-comparison').innerText()).includes('Kimi Antonelli'),'Full classification includes the lead driver');
       await center.selectOption('#center-league-select','nba');await waitBoard(center,'#center-scorebug svg','nba');await center.waitForFunction(()=>document.querySelector('#center-comparison').textContent.includes('Three-point percentage'));truth(!(await center.locator('#center-comparison').innerText()).includes('Total yards'),'Basketball details must not contain football yardage');
       for(let repetition=0;repetition<2;repetition++)for(const style of SCOREBUG_STYLES){await center.selectOption('#center-style-select',style.id);result.gameCenterDropdownSelections=(result.gameCenterDropdownSelections||0)+1;}
       await center.selectOption('#center-style-select','nfl-cbs-deconstructed');await waitBoard(center,'#center-scorebug svg','nba','nfl-cbs-deconstructed');await center.reload();await waitBoard(center,'#center-scorebug svg','nba','nfl-cbs-deconstructed');await waitBoard(page,'#scorebug-preview svg','nba','nfl-cbs-deconstructed');await waitBoard(popup,'svg.scorebug','nba','nfl-cbs-deconstructed');
       equal(await center.evaluate(()=>window.__qaHistoryErrors),[],'Game Center shares the bounded URL updater');
-      if(pass===1)await screenshot(center,'game-center-basketball');await center.close();await popup.close();await page.locator('button[data-orientation="horizontal"]').click();
+      if(pass===1)await screenshot(center,'game-center-basketball');await center.close();await popup.close();await appView(page,'settings');await page.locator('button[data-orientation="horizontal"]').click();await appView(page,'watch');
     });
     await check(`p${pass}:all-sport-demo-entry-and-exit`,async()=>{
+      await appView(page,'watch');if(!await page.locator('.watch-demo').evaluate(node=>node.open))await page.locator('.watch-demo > summary').click();
       const testedSports=new Set();
       for(const league of LEAGUES){if(testedSports.has(league.sport))continue;testedSports.add(league.sport);
         await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg',league.id);
@@ -313,7 +333,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     const partial=await makeContext(),searchPage=await partial.context.newPage();activePage=searchPage;partial.net.modes.epl='directory-error';
     await searchPage.goto(baseURL);await waitBoard(searchPage,'#scorebug-preview svg','nfl');
     await check(`p${pass}:partial-global-directory-failure-and-retry`,async()=>{
-      await searchPage.locator('#favorite-editor > summary').click();await searchPage.locator('#favorite-search').fill('Chicago Bears');await searchPage.locator('#favorite-retry').waitFor({state:'visible',timeout:20000});truth((await searchPage.locator('#favorite-results').innerText()).includes('Chicago Bears'),'A failed league directory does not remove teams available from other leagues');
+      await appView(searchPage,'favorites');await searchPage.locator('#favorite-editor-toggle').click();await searchPage.locator('#favorite-search').fill('Chicago Bears');await searchPage.locator('#favorite-retry').waitFor({state:'visible',timeout:20000});truth((await searchPage.locator('#favorite-results').innerText()).includes('Chicago Bears'),'A failed league directory does not remove teams available from other leagues');
       const before=partial.net.requests.filter(request=>request.kind==='teams').length;partial.net.modes.epl='ok';await searchPage.locator('#favorite-retry').click();await searchPage.waitForFunction(()=>document.querySelector('#favorite-directory-status').textContent.includes('30 of 30'));equal(partial.net.requests.filter(request=>request.kind==='teams').length-before,1,'Retry only reloads the failed league');
       const team=(directories.epl||fallbackDirectory('epl')).teams[0];await searchPage.locator('#favorite-search').fill(team.name);truth((await searchPage.locator('#favorite-results').innerText()).includes(team.name));equal((await prefs(searchPage)).leagueId,'nfl','Global search/retry cannot change the watched league');
     });await partial.context.close();

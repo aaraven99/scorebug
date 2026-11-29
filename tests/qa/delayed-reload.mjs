@@ -1,3 +1,5 @@
+const appView=async(page,view)=>{await page.locator(`[data-app-view="${view}"]`).click();await page.waitForFunction(value=>document.querySelector(`[data-app-panel="${value}"]`)?.hidden===false&&document.querySelector(`[data-app-view="${value}"]`)?.getAttribute('aria-selected')==='true',view);};
+
 /** A reload can already be in flight while the outgoing page keeps receiving
  * selections from another window. Exercise that interval with real controls. */
 export async function runDelayedReloadFlow({page,context,baseURL,pass,engine,check,equal,truth,prefs,waitBoard}) {
@@ -10,9 +12,9 @@ export async function runDelayedReloadFlow({page,context,baseURL,pass,engine,che
     try{
       await page.goto(baseURL);
       await waitBoard(page,'#scorebug-preview svg.scorebug','nfl');
-      await page.selectOption('#league-select','f1');await waitBoard(page,'#scorebug-preview svg.scorebug','f1');
-      await page.locator('#racing-rows').fill('22');await page.locator('#racing-rows').dispatchEvent('input');
-      await page.selectOption('#league-select','nba');await page.selectOption('#style-select',initialStyle);
+      await page.selectOption('#league-select','f1');await waitBoard(page,'#scorebug-preview svg.scorebug','f1');await appView(page,'styles');
+      await page.locator('#racing-rows').fill('22');await page.locator('#racing-rows').dispatchEvent('input');await appView(page,'watch');
+      await page.selectOption('#league-select','nba');await appView(page,'styles');await page.selectOption('#style-select',initialStyle);await appView(page,'watch');
       await waitBoard(page,'#scorebug-preview svg.scorebug','nba',initialStyle);
 
       const opened=context.waitForEvent('page');await page.locator('#game-center-button').click();center=await opened;
@@ -62,7 +64,7 @@ export async function runDelayedReloadFlow({page,context,baseURL,pass,engine,che
       equal(new URL(request.url()).searchParams.get('style'),initialStyle,'The reload has requested the older style before subsequent choices');
 
       for(const style of ['nfl-cbs-eyebar','soccer-premier-league',finalStyle]){
-        await page.selectOption('#style-select',style);await waitBoard(page,'#scorebug-preview svg.scorebug','nba',style);
+        await appView(page,'styles');await page.selectOption('#style-select',style);await appView(page,'watch');await waitBoard(page,'#scorebug-preview svg.scorebug','nba',style);
         const observed=await waitForWrite(style);
         equal([observed.documentId,observed.styleId,observed.savedStyle],[outgoingDocument,style,style],'Each URL write belongs to the outgoing document and its newest saved selection');
         evidence.outgoingWrites.push(observed);

@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SCOREBUG_STYLES } from '../public/scorebug-styles.js';
-import { filterScorebugStyles, styleOptionGroups, toggleFavoriteStyleIds } from '../public/style-favorites.js';
+import { filterScorebugStyles, styleOptionGroups, styleOptionLabel, toggleFavoriteStyleIds } from '../public/style-favorites.js';
+
+test('style labels keep the fan-facing name and era in favorite pickers too',()=>{
+  assert.equal(styleOptionLabel(SCOREBUG_STYLES.find(style=>style.id==='nfl-blades')),'Blades (2020–2022)');
+  assert.equal(styleOptionLabel(SCOREBUG_STYLES.find(style=>style.id==='f1-pitwall')),'Pitwall (2026)');
+});
 
 test('saving and removing styles keeps their order and does not mutate the saved list', () => {
   const original = Object.freeze(['nfl-blades', 'f1-rounded-tower']);
@@ -34,8 +39,9 @@ test('all styles can be saved and still appear exactly once in the selector', ()
 test('gallery favorites, sport and search filters intersect without changing saved styles', () => {
   const favoriteStyleIds = Object.freeze(['nfl-blades', 'nba-nbc-pods', 'f1-rounded-tower']);
   assert.deepEqual(filterScorebugStyles({ favoriteStyleIds, favoritesOnly:true, allSports:false, sport:'basketball' }).map(style => style.id), ['nba-nbc-pods']);
-  assert.deepEqual(filterScorebugStyles({ favoriteStyleIds, favoritesOnly:true, allSports:true, sport:'basketball', query:'  FOX blades  ' }).map(style => style.id), ['nfl-blades']);
+  assert.deepEqual(filterScorebugStyles({ favoriteStyleIds, favoritesOnly:true, allSports:true, sport:'basketball', query:'  blades  ' }).map(style => style.id), ['nfl-blades']);
   assert.deepEqual(filterScorebugStyles({ favoriteStyleIds, favoritesOnly:true, allSports:false, sport:'basketball', query:'Blades' }), []);
+  assert.deepEqual(filterScorebugStyles({ query:'FOX' }), [], 'Hidden source credits never appear as style search labels');
   assert.equal(filterScorebugStyles({ favoriteStyleIds, favoritesOnly:false }).length, SCOREBUG_STYLES.length);
   assert.deepEqual(favoriteStyleIds, ['nfl-blades', 'nba-nbc-pods', 'f1-rounded-tower']);
 });

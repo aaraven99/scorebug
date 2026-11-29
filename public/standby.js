@@ -208,7 +208,7 @@ for (const group of leagueGroups()) {
 }
 for (const group of styleOptionGroups([])) {
   const optgroup = document.createElement('optgroup'); optgroup.label = group.label;
-  for (const style of group.styles) optgroup.append(new Option(styleOptionLabel(style, group.id === 'favorites'), style.id)); $('slot-style').append(optgroup);
+  for (const style of group.styles) optgroup.append(new Option(styleOptionLabel(style), style.id)); $('slot-style').append(optgroup);
 }
 $('standby-add').addEventListener('click', () => {
   if (state.slots.length >= MAX_STANDBY_SLOTS) return;

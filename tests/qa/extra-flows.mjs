@@ -4,6 +4,8 @@ import { localTeamLogo } from '../../public/team-assets.js';
 import { MULTISPORT_LOGO_ARTWORK } from '../../public/team-logo-artwork.js';
 import { fixtureForLeague } from './fixtures.mjs';
 
+const appView=async(page,view)=>{await page.locator(`[data-app-view="${view}"]`).click();await page.waitForFunction(value=>document.querySelector(`[data-app-panel="${value}"]`)?.hidden===false&&document.querySelector(`[data-app-view="${value}"]`)?.getAttribute('aria-selected')==='true',view);};
+
 /** Keep a real pointer gesture intact if a saved team's remote logo fails. */
 export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engine,equal,truth,prefs,directories}) {
   const original=await prefs(page);
@@ -24,7 +26,7 @@ export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engi
   };
   await page.route(match,failLogo);
   try{
-    await page.selectOption('#league-select','nba');await page.selectOption('#style-select','nfl-blades');
+    await appView(page,'watch');await page.selectOption('#league-select','nba');await appView(page,'styles');await page.selectOption('#style-select','nfl-blades');
     // Seed a saved board, then use its actual controls after a real reload.
     // Writing storage alone avoids creating an extra image request in the
     // outgoing document while the request under test is intentionally held.
@@ -34,6 +36,7 @@ export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engi
     },favorites);
     const beforeReload=await page.evaluate(()=>({scrollX,scrollY,readyState:document.readyState,scrollRestoration:history.scrollRestoration}));
     await page.reload({waitUntil:'domcontentloaded'});
+    await appView(page,'favorites');
     await page.evaluate(logo=>{
       const trace=[];
       const measure=kind=>{
@@ -82,7 +85,7 @@ export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engi
     equal((await prefs(page)).favorites.map(team=>team.teamId),[stars.id],'The original pointerup removes Bears immediately');
     equal(await page.locator('#favorite-chips button').count(),1,'Only the Stars favorite remains in the UI');
     await page.getByRole('button',{name:`Remove ${stars.name} from favorites`,exact:true}).click();
-    await page.selectOption('#league-select','nfl');await page.selectOption('#style-select','nfl-blades');
+    await appView(page,'watch');await page.selectOption('#league-select','nfl');await appView(page,'styles');await page.selectOption('#style-select','nfl-blades');await appView(page,'watch');
     equal((await prefs(page)).favorites,[],'A second removal and rapid sport/style changes keep both teams removed');
     gestureTrace=await page.evaluate(()=>{window.__qaFavoriteGestureMeasure('after-removals');window.__qaStopFavoriteGestureTrace();return window.__qaFavoriteGestureTrace();});
     await page.reload({waitUntil:'domcontentloaded'});
@@ -104,15 +107,17 @@ export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engi
 export async function runExtraFlows({page,context,net,pass,engine,check,equal,truth,prefs,waitBoard,screenshot,directories}) {
   const evidence={localLogos:0,sizeSelections:0,hoverPanels:0,driverSelections:0,mobileWidths:[]};
   const choose=async(leagueId='nfl',styleId='nfl-blades')=>{
-    await page.selectOption('#league-select',leagueId);
-    await page.selectOption('#style-select',styleId);
+    await appView(page,'watch');await page.selectOption('#league-select',leagueId);
+    await appView(page,'styles');await page.selectOption('#style-select',styleId);await appView(page,'watch');
     await waitBoard(page,'#scorebug-preview svg.scorebug',leagueId,styleId);
   };
   const current=async()=>{
+    await appView(page,'watch');
     await page.locator('#follow-live').click();
     await page.waitForFunction(async()=>{const p=(await import('/score-client.js')).getPreferences();return p.gameId===null&&p.date===null;});
   };
   const openDetails=async side=>{
+    await appView(page,'watch');
     const target=page.locator(`#scorebug-preview [data-details-side="${side}"]`);
     await target.scrollIntoViewIfNeeded();
     await target.focus();await page.keyboard.press('Enter');
@@ -178,23 +183,23 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
   await check(`p${pass}:every-size-step-normal-and-side`,async()=>{
     await choose();
     for(const orientation of ['horizontal','vertical']){
-      await page.locator(`button[data-orientation="${orientation}"]`).click();
+      await appView(page,'settings');await page.locator(`button[data-orientation="${orientation}"]`).click();await appView(page,'watch');
       for(let step=13;step<=36;step++){
-        const scale=step/20;await page.locator('#size-range').fill(String(scale));
-        await page.locator('#size-range').dispatchEvent('input');
+        const scale=step/20;await appView(page,'settings');await page.locator('#size-range').fill(String(scale));
+        await page.locator('#size-range').dispatchEvent('input');await appView(page,'watch');
         await page.waitForFunction(expected=>document.querySelector('#size-value').textContent===`${Math.round(expected*100)}%`,scale);
         equal((await prefs(page)).scale,scale);equal(await page.locator('#scorebug-preview svg').getAttribute('data-orientation'),orientation);
         const bounds=await page.locator('#scorebug-preview svg').boundingBox();truth(bounds?.width>0&&bounds?.height>0,'Every slider step renders visible artwork');evidence.sizeSelections++;
       }
     }
-    await page.locator('#size-range').fill('1');await page.locator('#size-range').dispatchEvent('input');
-    await page.locator('button[data-orientation="horizontal"]').click();
+    await appView(page,'settings');await page.locator('#size-range').fill('1');await page.locator('#size-range').dispatchEvent('input');
+    await page.locator('button[data-orientation="horizontal"]').click();await appView(page,'watch');
   });
 
   await check(`p${pass}:team-and-middle-stats-field-placement-and-keyboard-close`,async()=>{
     await choose();await current();
     for(const orientation of ['horizontal','vertical']){
-      await page.locator(`button[data-orientation="${orientation}"]`).click();
+      await appView(page,'settings');await page.locator(`button[data-orientation="${orientation}"]`).click();await appView(page,'watch');
       for(const side of ['away','home','comparison']){
         const frame=await openDetails(side);
         await frame.locator('#details-match').filter({hasNotText:'Connecting'}).waitFor();
@@ -205,7 +210,7 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
         await closeDetails();evidence.hoverPanels++;
       }
     }
-    await page.locator('button[data-orientation="horizontal"]').click();await choose('nba','nfl-blades');
+    await appView(page,'settings');await page.locator('button[data-orientation="horizontal"]').click();await appView(page,'watch');await choose('nba','nfl-blades');
     const frame=await openDetails('comparison');
     await frame.locator('#comparison-stats').filter({hasText:'Three-point'}).waitFor();
     truth(!(await frame.locator('#comparison-stats').innerText()).includes('Total yards'),'NBA comparison uses basketball statistics');
@@ -216,19 +221,20 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
   await check(`p${pass}:favorite-shortcuts-global-enter-and-removal`,async()=>{
     await choose('nba','nfl-blades');await current();
     await page.evaluate(async()=>{await(await import('/score-client.js')).updatePreferences({favorites:[]});});
-    if(!await page.locator('#favorite-editor').evaluate(node=>node.open))await page.locator('#favorite-editor > summary').click();
+    await appView(page,'favorites');if(!await page.locator('#favorite-editor').evaluate(node=>node.open))await page.locator('#favorite-editor-toggle').click();
     await page.selectOption('#favorite-league-select','all');
     const game=fixtureForLeague('nba',{directories}),team=game.away;
     await page.locator('#favorite-search').fill(team.name);await page.locator('#favorite-results button').filter({hasText:team.name}).first().click();
+    await appView(page,'watch');
     const favorite=page.locator(`#favorite-games [data-game-id="${game.id}"]`);await favorite.waitFor();
     truth(await page.locator(`#live-games [data-game-id="${game.id}"]`).isVisible(),'A live favorite remains in the normal live list');
     await favorite.click();equal((await prefs(page)).gameId,game.id);
-    await page.locator('#favorite-chips button').first().click();
+    await appView(page,'favorites');await page.locator('#favorite-chips button').first().click();
     await page.waitForFunction(async()=>(await import('/score-client.js')).getPreferences().favorites.length===0);
     await page.locator('#favorite-search').fill('Chicago Bears');await page.locator('#favorite-search').press('Enter');
     await page.waitForFunction(async()=>(await import('/score-client.js')).getPreferences().favorites.some(team=>team.leagueId==='nfl'&&team.name==='Chicago Bears'));
     equal((await prefs(page)).leagueId,'nba','Saving an NFL team must not switch the watched NBA game');
-    await page.locator('#favorite-chips button').first().click();await current();
+    await appView(page,'favorites');await page.locator('#favorite-chips button').first().click();await current();
   });
 
   await check(`p${pass}:favorite-removal-survives-logo-failure-during-pointer`,async()=>{
@@ -237,9 +243,10 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
 
   await check(`p${pass}:style-gallery-search-sport-filter-and-empty-recovery`,async()=>{
     await choose('nba','nfl-blades');
+    await appView(page,'styles');
     if(await page.locator('#style-browser').isHidden())await page.locator('#style-browser-toggle').click();
     await page.locator('#all-styles').check();await page.locator('#favorite-styles-only').uncheck();
-    await page.locator('#style-search').fill('FOX Blades');
+    await page.locator('#style-search').fill('Blades');
     equal(await page.locator('.style-card').count(),1);equal(await page.locator('.style-card').getAttribute('data-style-id'),'nfl-blades');
     await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),0);
     await page.locator('.style-gallery-empty button').click();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
@@ -250,7 +257,7 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
   });
 
   await check(`p${pass}:f1-driver-dropdown-and-single-line-name`,async()=>{
-    await choose('f1','f1-rounded-tower');
+    await choose('f1','f1-rounded-tower');if(!await page.locator('.watch-demo').evaluate(node=>node.open))await page.locator('.watch-demo > summary').click();
     const driverValues=await page.locator('#demo-team option').evaluateAll(nodes=>nodes.map(node=>node.value));
     equal(driverValues.length,22,'Every reported driver is available to demo');
     for(const value of driverValues){await page.selectOption('#demo-team',value);equal(await page.locator('#demo-team').inputValue(),value);evidence.driverSelections++;}
@@ -264,16 +271,17 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
   });
 
   await check(`p${pass}:main-phone-layout-and-standby-entry`,async()=>{
-    await choose('nba','nfl-blades');await page.locator('button[data-orientation="horizontal"]').click();
+    await choose('nba','nfl-blades');await appView(page,'settings');await page.locator('button[data-orientation="horizontal"]').click();await appView(page,'watch');await appView(page,'styles');
     if(await page.locator('#style-browser').isHidden())await page.locator('#style-browser-toggle').click();
     await page.locator('#style-search').fill('Blades');
     for(const width of [320,390,768]){
       await page.setViewportSize({width,height:844});
       const geometry=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth,main:document.querySelector('.app-shell').getBoundingClientRect().right}));
       truth(geometry.scroll<=width+1&&geometry.main<=width+1,`Main page must not overflow at ${width}px: ${JSON.stringify(geometry)}`);
-      const button=page.locator('#standby-button');equal(await button.getAttribute('href'),'/standby.html');
+      await appView(page,'watch');const button=page.locator('#standby-button');equal(await button.getAttribute('href'),'/standby.html');await appView(page,'styles');
       if(pass===1)await screenshot(page,`main-${width}`);evidence.mobileWidths.push(width);
     }
+    if(await page.locator('#style-browser').isHidden())await page.locator('#style-browser-toggle').click();
     await page.locator('#style-search').fill('');await page.locator('#style-browser-toggle').click();
     await page.setViewportSize({width:1366,height:900});
     const standalone=await context.newPage();await standalone.goto(new URL('/standby.html',page.url()).href);

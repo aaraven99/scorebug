@@ -54,7 +54,7 @@ Games from the same league and date share one update stream. A failed connection
 
 There are **30 league and competition choices**: NFL and college football; NBA, WNBA, and college basketball; MLB; NHL; ten soccer competitions; Formula 1, NASCAR, and IndyCar; ATP and WTA tennis; PGA and LPGA golf; three rugby competitions; and college volleyball.
 
-The **83 selectable styles** are inspired by the score and timing graphics in the supplied reference atlas. Each has Normal and Side views with readable stats and hover panels. [See all styles](docs/STYLES.md).
+The **84 selectable styles** include original fan designs inspired by the supplied reference atlas, including the Pitwall F1 timing tower. Each has Normal and Side views with readable stats and hover panels. [See all styles](docs/STYLES.md).
 
 Animations use the selected sport’s events: touchdowns and turnovers, three-pointers and lead changes, home runs, goals, set wins, and reported race flags. Names and photos appear when the source provides them. Opening an event does not replay its old highlights.
 

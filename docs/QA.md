@@ -34,7 +34,7 @@ Normally, use the Playwright browser installed above. `SCOREBUG_QA_CHROMIUM_EXEC
 
 ## What the counts mean
 
-The matrix has **30 leagues × 83 styles × 2 orientations × 3 complete passes = 14,940 cases**. Every case is rendered at three widths, for **44,820 layout trials**:
+The matrix has **30 leagues × 84 styles × 2 orientations × 3 complete passes = 15,120 cases**. Every case is rendered at three widths, for **45,360 layout trials**:
 
 | Orientation | Widths |
 | --- | --- |
@@ -82,7 +82,7 @@ The report also shows a `browserDiagnostics` count. [Playwright issue #43120](ht
 
 Native `ErrorEvent` and `unhandledrejection` listeners run independently and persist their records across reloads. Every such error fails the run, including a deliberately thrown message that resembles the native diagnostic. Unavailable error telemetry also fails. The screen-permission mocks follow trusted browser visibility events, so they cannot restart polling after a real `pagehide`.
 
-Generated screenshots are not automatically marked as manually reviewed. A reviewer should open the relevant sheets, inspect the failures and representative layouts, and record which images they inspected. Do not describe 44,820 automated layouts as 44,820 manual visual reviews.
+Generated screenshots are not automatically marked as manually reviewed. A reviewer should open the relevant sheets, inspect the failures and representative layouts, and record which images they inspected. Do not describe 45,360 automated layouts as 45,360 manual visual reviews.
 
 The first full matrix on the development machine took about one minute. UI runs take longer because actual interactions, animation exits and polling/visibility intervals are exercised. Use each report's elapsed time for that machine rather than treating the first timing as a performance guarantee.
 

@@ -89,7 +89,9 @@ const entries = [
 [84,'volleyball-btn','Volleyball-Two-Tone Pods','volleyball','Big Ten Network','2024',38,'pods','volleyball'],
 ];
 const descriptions={blades:'Slanted team panels with a centered game clock beneath.',corner:'Stacked team rows with a separate clock and situation panel.',banner:'A slim broadcast strip with distinct team, score and game-information cells.',columns:'Compact team columns with a shared game-information panel.',pods:'Team pods surrounding the center game information.',minimal:'Open score and logo treatment around a compact clock.',diamond:'A baseball panel with the reported bases, count and inning.',timing:'A classification tower with positions and reported timing.',sets:'Player rows with individual set scores and current points when reported.',cricket:'An innings score with batting and bowling information when reported.'};
-export const SCOREBUG_STYLES=Object.freeze(entries.map(([referenceNumber,id,name,sport,network,era,referencePage,family,variant])=>Object.freeze({id,name,label:name,sport,network,era,referenceNumber,referencePage,family,variant,description:descriptions[family]})));
+const atlasStyles=entries.map(([referenceNumber,id,name,sport,network,era,referencePage,family,variant])=>Object.freeze({id,name,label:name,sport,network,era,referenceNumber,referencePage,family,variant,description:descriptions[family]}));
+const originalStyles=[Object.freeze({id:'f1-pitwall',name:'Pitwall',label:'Pitwall',sport:'racing',network:'Scorebug Original',era:'2026',referenceNumber:null,referencePage:null,family:'timing',variant:'pitwall',description:'A detailed timing tower for reported Formula 1 race data.'})];
+export const SCOREBUG_STYLES=Object.freeze([...atlasStyles,...originalStyles]);
 const byId=new Map(SCOREBUG_STYLES.map(style=>[style.id,style]));
 export function getScorebugStyle(id){return byId.get(id)||byId.get(DEFAULT_STYLE);}
 export function isScorebugStyle(id){return byId.has(id);}

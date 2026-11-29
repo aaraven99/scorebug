@@ -56,7 +56,7 @@ test('favorite styles validate against the shared catalog and survive native sav
   const { normalizeFavoriteStyleIds } = await import('../public/preferences-model.js');
   setFavoriteStyleCatalog(SCOREBUG_STYLES);
   const all = SCOREBUG_STYLES.map(style => style.id);
-  assert.equal(all.length,83);
+  assert.equal(all.length,84);
   for (const input of [[], ['nfl-blades','nba-nbc-pods','nfl-blades','unknown',null,12], [...all,...all]]) {
     assert.deepEqual(cleanFavoriteStyleIds(input),normalizeFavoriteStyleIds(input));
     assert.ok(cleanFavoriteStyleIds(input).length<=all.length);

@@ -9,8 +9,8 @@ export function toggleFavoriteStyleIds(value, styleId) {
   return ids.includes(styleId) ? ids.filter(id => id !== styleId) : [...ids, styleId];
 }
 
-export function styleOptionLabel(style, isFavorite = false) {
-  return isFavorite ? style.name : `${style.name} (${style.era})`;
+export function styleOptionLabel(style) {
+  return `${style.name} (${style.era})`;
 }
 
 // Each style appears once in the select. Saved styles move to its first group.
@@ -32,7 +32,7 @@ export function filterScorebugStyles({ favoriteStyleIds = [], favoritesOnly = fa
   return SCOREBUG_STYLES.filter(style => {
     if (favoritesOnly && !saved.has(style.id)) return false;
     if (!allSports && style.sport !== sport) return false;
-    const text = `${style.name} ${style.network} ${style.sport} ${style.era} ${style.description}`.toLocaleLowerCase();
+    const text = `${style.name} ${style.sport} ${style.era} ${style.description}`.toLocaleLowerCase();
     return terms.every(term => text.includes(term));
   });
 }

@@ -422,8 +422,73 @@ function vertical(ctx) {
   }
   return html;
 }
+function pitwallTiming(ctx) {
+  const {game,options,dimensions}=ctx,vertical=options.orientation==='vertical';
+  const entries=Array.isArray(game?.entries)?game.entries:[];
+  const {width,height}=dimensions;
+  const headerH=dimensions.headerHeight??(vertical?46:35),footerH=dimensions.footerHeight??(vertical?24:20);
+  const count=dimensions.racingRows??(vertical?9:6),rowsPerColumn=dimensions.rowsPerColumn??(vertical?count:3);
+  const rowH=dimensions.rowHeight??((height-headerH-footerH-6)/rowsPerColumn),columns=vertical?1:2,columnWidth=(width-8)/columns;
+  const base='#111a15',ink='#f0f3ee',accent='#d8ec72';
+  const session=game?.sessionName||game?.name||'Choose a race session';
+  const situation=ctx.v.banner||formatSituation(game||{});
+  const raceControl=Array.isArray(game?.raceControl)?game.raceControl.at(-1):null;
+  const flag=String(game?.flag||'').toLowerCase();
+  const flagText=/^green(?:[-_ ]flag)?$/.test(flag)?'GREEN FLAG':null;
+  const topDetail=[game?.circuit,situation,flagText,raceControl?.message?`Last race control: ${raceControl.message}`:null].filter(Boolean).join(' · ');
+  const visible=entries.slice(0,count);
+  let html=`<path d="${rectPath(3,2,width-6,headerH-2,3)}" fill="${base}" stroke="#506044" stroke-width="1.5"/>`;
+  html+=label(session,vertical?12:14,vertical?17:15,vertical?10:11,{fill:ink,width:vertical?134:300,weight:800});
+  html+=label(topDetail||'Timing details appear when reported',vertical?12:width-13,vertical?34:29,vertical?8:8.5,{anchor:vertical?'start':'end',fill:topDetail?'#c5d0c4':'#9ea99d',width:vertical?134:width-30,weight:600});
+  const flagColor=/^red(?:[-_ ]flag)?$/.test(flag)?'#ed4545':/yellow|safety|vsc/.test(flag)?'#efca49':/^green(?:[-_ ]flag)?$/.test(flag)?'#55ba7e':/che(?:ck|qu)ered/.test(flag)?'#f5f5f5':null;
+  if(flagColor)html+=`<rect x="${width-8}" y="5" width="3" height="${headerH-10}" fill="${flagColor}" aria-label="${esc(flag)}"/>`;
+  if(!visible.length)html+=label(game?.state==='pre'?'Classification available when reported':'Classification unavailable',width/2,headerH+(height-headerH-footerH)/2,vertical?10:14,{anchor:'middle',fill:ink,width:width-18});
+  visible.forEach((entry,index)=>{
+    const col=vertical?0:Math.floor(index/rowsPerColumn),row=vertical?index:index%rowsPerColumn;
+    const x=4+col*columnWidth,y=headerH+3+row*rowH,w=columnWidth-4;
+    const teamColor=safeColor(entry.team?.color||entry.color,'#68766b');
+    const position=entry.position??entry.rank??'—';
+    const fullName=entry.name||entry.athlete?.name||entry.abbreviation||entry.athlete?.abbreviation||'Driver unavailable';
+    const name=vertical?(entry.abbreviation||entry.athlete?.abbreviation||fullName.split(' ').at(-1)):fullName;
+    const team=entry.team?.name||'';
+    const gap=entry.gap??entry.time??entry.status??'—';
+    const interval=entry.interval?`INT ${entry.interval}`:entry.time?`TIME ${entry.time}`:'';
+    const quali=Array.isArray(entry.qualifyingTimes)?entry.qualifyingTimes.map((time,lap)=>time?`Q${lap+1} ${time}`:null).filter(Boolean):[];
+    const details=[entry.number?`#${entry.number}`:null,team,entry.laps!=null?`${entry.laps} LAPS`:null,entry.tyre?String(entry.tyre).toUpperCase():null,entry.stintNumber!=null?`STINT ${entry.stintNumber}`:null,entry.tyreAgeAtStart!=null?`AGE@START ${entry.tyreAgeAtStart}L`:null,interval,...quali,entry.status].filter(Boolean);
+    const detailLine=vertical?details.filter(item=>item.length<=16).slice(0,2).join(' · '):details.join(' · ');
+    const background=index%2?'#1c2820':'#17221b';
+    const nameWidth=vertical?70:Math.max(76,w-160);
+    const gapWidth=vertical?48:76;
+    const gapSize=vertical?9:10.5;
+    const textY=vertical?y+11:y+12;
+    const secondY=vertical?y+21:y+24;
+    const gapText=vertical?gap:gap.length>13?gap.slice(0,12):gap;
+    const accessible=[`Position ${position}`,fullName,entry.number?`car ${entry.number}`:null,team,gap?`gap ${gap}`:null,entry.interval?`interval ${entry.interval}`:null,entry.time?`time ${entry.time}`:null,entry.tyre?`tyre ${entry.tyre}`:null,entry.tyreAgeAtStart!=null?`tyre age at stint start ${entry.tyreAgeAtStart} laps`:null,entry.stintNumber!=null?`stint ${entry.stintNumber}`:null,quali.length?`qualifying times ${quali.join(', ')}`:null,entry.status].filter(Boolean).join('. ');
+    html+=`<g class="variant-classification-row" data-entry-id="${esc(entry.id||'')}" data-row-index="${index}" data-row-x="${x}" data-row-y="${y}" aria-label="${esc(accessible)}"><title>${esc(accessible)}</title>`;
+    html+=`<path d="${rectPath(x,y,w,rowH-2,2)}" fill="${background}"/>`;
+    html+=`<rect x="${x+2}" y="${y+2}" width="3" height="${rowH-6}" fill="${teamColor}"/>`;
+    html+=`<rect x="${x+7}" y="${y+2}" width="${vertical?17:21}" height="${rowH-6}" fill="${teamColor}" opacity=".2"/>`;
+    html+=label(position,x+(vertical?15:17),y+rowH*.66,vertical?9:11,{anchor:'middle',fill:accent,weight:850,width:vertical?14:18});
+    html+=label(name,x+(vertical?30:34),textY,vertical?10.5:11.5,{fill:ink,width:nameWidth,weight:750});
+    html+=label(gapText,x+w-7,y+(vertical?11:12),gapSize,{anchor:'end',fill:accent,width:gapWidth,weight:750});
+    if(detailLine)html+=label(detailLine,x+(vertical?30:34),secondY,vertical?7.2:8.2,{fill:'#abb8ad',width:vertical?w-70:w-86,weight:600});
+    if(entry.tyre){
+      const compound=String(entry.tyre).toUpperCase(),tyreFill=/SOFT/.test(compound)?'#db4845':/MED/.test(compound)?'#e2c34e':/HARD/.test(compound)?'#e6e8e5':/INTER/.test(compound)?'#45a467':/WET/.test(compound)?'#398cc6':'#778479';
+      const tyreInk=/HARD/.test(compound)||/MED/.test(compound)?'#172019':'#fff';
+      html+=`<rect x="${x+w-(vertical?34:52)}" y="${y+rowH-11}" width="${vertical?29:46}" height="8" rx="2" fill="${tyreFill}"/>`;
+      html+=label(compound.slice(0,8),x+w-(vertical?19.5:29),y+rowH-5,6.5,{anchor:'middle',fill:tyreInk,width:vertical?26:42,weight:800});
+    }
+    html+='</g>';
+  });
+  const footer=visible.length?`${visible.length}${entries.length>visible.length?` OF ${entries.length}`:''} DRIVERS · GAP · INTERVAL · TYRE · DETAILS IN GAME CENTER`:'WAITING FOR REPORTED TIMING';
+  html+=`<path d="${rectPath(3,height-footerH,width-6,footerH-2,2)}" fill="#0c130f"/>`+label(footer,width/2,height-7,vertical?7.1:8.3,{anchor:'middle',fill:'#b9c5b8',width:width-14,weight:650});
+  if(options.interactive!==false)html+=target('comparison',3,2,width-6,headerH-2);
+  return html;
+}
+
 function timing(ctx) {
   const {game,style,options}=ctx,vertical=options.orientation==='vertical',golf=ctx.v.sport==='golf';
+  if(style.variant==='pitwall')return pitwallTiming(ctx);
   const entries=Array.isArray(game?.entries)?game.entries:[];
   const variant=style.family==='timing'?style.variant:'rounded';
   const white=variant==='white-red',classic=variant==='classic',green=variant==='golf-mini';
@@ -485,5 +550,5 @@ export function renderStyledScorebug(game,options,style,helpers) {
   const gameDescription=leaderboard?`${game?.sessionName||game?.name||'Session'}. ${ctx.v.banner||ctx.v.period}. ${game?.entries?.length||0} classification entries.`:`${ctx.teams.away.name||ctx.teams.away.abbreviation||'Away'} ${scoreValue(ctx.teams.away,ctx.v.sport)}, ${ctx.teams.home.name||ctx.teams.home.abbreviation||'Home'} ${scoreValue(ctx.teams.home,ctx.v.sport)}. ${ctx.v.banner||`${ctx.v.period}, ${ctx.v.clock}, ${ctx.v.detail}`}.`;
   const badgeY=below?height+statusHeight:0;
   const racingMetadata=dimensions.racingRows?` data-racing-rows="${dimensions.racingRows}" data-row-height="${dimensions.rowHeight}" data-header-height="${dimensions.headerHeight}" data-footer-height="${dimensions.footerHeight}"`:'';
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="scorebug scorebug--variant scorebug--family-${style.family}${verticalLayout?' scorebug--vertical':''}${options.stale?' scorebug--stale':''}" data-style-id="${style.id}" data-style-variant="${style.variant}" data-sport="${ctx.v.sport}" data-league-id="${esc(game?.leagueId||'nfl')}" data-game-id="${esc(game?.id||'')}" data-orientation="${verticalLayout?'vertical':'horizontal'}" data-artwork-width="${width}" data-artwork-height="${height}"${racingMetadata}${below?' data-status-position="below"':''} viewBox="0 ${badge&&!below?-statusHeight:0} ${width} ${height+(badge?statusHeight:0)}" role="group" aria-labelledby="${id}-title ${id}-description"><title id="${id}-title">${esc(gameDescription)}</title><desc id="${id}-description">${esc(style.name)} inspired by ${esc(style.network)} ${esc(style.era)}. Information is adapted to ${ctx.v.sport}. ${leaderboard?'Hover the session header for the full timing table.':'Hover a team logo for its statistics, or the center game information to compare both sides.'}${options.stale?' Updates delayed; these are the last received values.':''}${options.demo?' Design preview only; these are sample values.':''}</desc>${badge?`<g class="bug-status-flag"${below?` transform="translate(0 ${badgeY})"`:''}><path d="${rectPath(verticalLayout?4:8,-statusHeight+2,verticalLayout?152:220,statusHeight-4,3)}" fill="${options.stale?'#b95518':'#283739'}"/>${label(badge,verticalLayout?80:18,-7,verticalLayout?9:11,{anchor:verticalLayout?'middle':'start',width:verticalLayout?138:203})}</g>`:''}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="scorebug scorebug--variant scorebug--family-${style.family}${verticalLayout?' scorebug--vertical':''}${options.stale?' scorebug--stale':''}" data-style-id="${style.id}" data-style-variant="${style.variant}" data-sport="${ctx.v.sport}" data-league-id="${esc(game?.leagueId||'nfl')}" data-game-id="${esc(game?.id||'')}" data-orientation="${verticalLayout?'vertical':'horizontal'}" data-artwork-width="${width}" data-artwork-height="${height}"${racingMetadata}${below?' data-status-position="below"':''} viewBox="0 ${badge&&!below?-statusHeight:0} ${width} ${height+(badge?statusHeight:0)}" role="group" aria-labelledby="${id}-title ${id}-description"><title id="${id}-title">${esc(gameDescription)}</title><desc id="${id}-description">${esc(style.name)} · ${esc(style.era)}. Information is adapted to ${ctx.v.sport}. ${leaderboard?'Hover the session header for the full timing table.':'Hover a team logo for its statistics, or the center game information to compare both sides.'}${options.stale?' Updates delayed; these are the last received values.':''}${options.demo?' Design preview only; these are sample values.':''}</desc>${badge?`<g class="bug-status-flag"${below?` transform="translate(0 ${badgeY})"`:''}><path d="${rectPath(verticalLayout?4:8,-statusHeight+2,verticalLayout?152:220,statusHeight-4,3)}" fill="${options.stale?'#b95518':'#283739'}"/>${label(badge,verticalLayout?80:18,-7,verticalLayout?9:11,{anchor:verticalLayout?'middle':'start',width:verticalLayout?138:203})}</g>`:''}${body}</svg>`;
 }

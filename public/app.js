@@ -20,6 +20,26 @@ import { initializePreferences, getPreferences, updatePreferences, onPreferences
 
 const $ = id => document.getElementById(id);
 const desktop = Boolean(window.scorebugDesktop);
+let activeAppView='watch';
+function setActiveView(view,{focus=false}={}){
+  if(!['watch','styles','favorites','settings'].includes(view))return;
+  activeAppView=view;
+  for(const button of document.querySelectorAll('[data-app-view]')){
+    const selected=button.dataset.appView===view;
+    button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
+  }
+  for(const panel of document.querySelectorAll('[data-app-panel]'))panel.hidden=panel.dataset.appPanel!==view;
+  if(view!=='styles')closeStyleBrowser();
+  if(view==='styles')renderStyleGallery();
+  if(view==='favorites'&&$('favorite-editor').open)startFavoriteSearch();
+  if(focus)document.querySelector(`[data-app-view="${view}"]`)?.focus();
+}
+function closeStyleBrowser({restoreFocus=false}={}){
+  const panel=$('style-browser'),toggle=$('style-browser-toggle');
+  if(!panel||panel.hidden)return;
+  panel.hidden=true;toggle.setAttribute('aria-expanded','false');
+  if(restoreFocus)toggle.focus({preventScroll:true});
+}
 let preferences = await initializePreferences();
 if (!getLeague(preferences.leagueId)) preferences = await updatePreferences({leagueId:'nfl',gameId:null});
 let snapshot = {data:null,error:null,loading:true}, currentSnapshot=snapshot, datedSnapshot=snapshot;
@@ -112,13 +132,13 @@ function renderStyleFavorites(){
     const select=$('style-select');select.replaceChildren();
     for(const group of styleOptionGroups(ids)){
       const optgroup=document.createElement('optgroup');optgroup.label=group.label;optgroup.dataset.styleGroup=group.id;
-      for(const style of group.styles)optgroup.append(new Option(styleOptionLabel(style,group.id==='favorites'),style.id));select.append(optgroup);
+      for(const style of group.styles)optgroup.append(new Option(styleOptionLabel(style),style.id));select.append(optgroup);
     }
     const root=$('favorite-style-picks'),active=document.activeElement,wasFocused=root.contains(active),focusedStyle=active?.closest('[data-style-id]')?.dataset.styleId;
     const oldIndex=[...root.children].findIndex(chip=>chip.dataset.styleId===focusedStyle),removing=active?.hasAttribute('data-remove-style');root.replaceChildren();
     for(const id of ids){
       const style=getScorebugStyle(id),chip=document.createElement('span');chip.className='favorite-style-chip';chip.dataset.styleId=id;
-      const pick=document.createElement('button');pick.type='button';pick.className='favorite-style-pick';pick.dataset.pickStyle=id;pick.textContent=style.name;pick.setAttribute('aria-label',`Use ${style.name} style`);pick.addEventListener('click',()=>chooseStyle(id));
+      const pick=document.createElement('button');pick.type='button';pick.className='favorite-style-pick';pick.dataset.pickStyle=id;pick.textContent=`${style.name} · ${style.era}`;pick.setAttribute('aria-label',`Use ${style.name} (${style.era}) style`);pick.addEventListener('click',()=>chooseStyle(id));
       const remove=document.createElement('button');remove.type='button';remove.className='favorite-style-remove';remove.dataset.removeStyle=id;remove.textContent='×';remove.setAttribute('aria-label',`Remove ${style.name} from favorite styles`);remove.addEventListener('click',()=>toggleStyleFavorite(id,true));
       chip.append(pick,remove);root.append(chip);
     }
@@ -178,7 +198,8 @@ function renderFavorites(){
     if(followed?.phase==='final'){autoFavoriteSelection=null;updatePreferences({gameId:null,date:null}).catch(()=>{});}
   }
   favoriteList.render(games,{selectedId:preferences.gameId,showLeague:true});
-  label('favorites-count',favorites.length?`${games.length} playing now`:'');
+  label('favorites-count',favorites.length?`${favorites.length} saved`: '');
+  label('favorites-count-watch',favorites.length?`${games.length} playing now`: '');
   label('favorites-message',!favorites.length?'Add your teams for a shortcut when they’re playing.':games.length?'Your live favorites. These games also remain in their league’s Live now list.':pending?'Checking your favorite teams…':unavailable?'Some favorite feeds are delayed. Reconnecting automatically.':'None of your favorites are playing live right now.');
 }
 function favoriteMatches(){
@@ -322,13 +343,14 @@ function renderHealth(){
 function renderPreview(){
   const selected=selectGame(snapshot.data?.games,preferences);if(selected)demoReference=false;
   const sample=reference||demoReference,game=sample?sampleGame():activity.getDisplayGame(selected);
+  const selectedStyle=getScorebugStyle(preferences.styleId);label('preview-style-name',`${selectedStyle.name} · ${selectedStyle.era}`);
   const context=`${sample?'sample':'live'}:${game?.id||'none'}:${preferences.date||'current'}:${preferences.styleId}`;
   if(context!==previewContext){previewContext=context;animations.clearDemo();}
   const root=$('scorebug-preview');
   if(game){
     const html=renderScorebug(game,{idPrefix:'preview',styleId:preferences.styleId,racingRows:preferences.racingRows,orientation:preferences.orientation,demo:sample,stale:!sample&&(feedIsStale(snapshot.data,Boolean(snapshot.error))||game.timingStale)});
     if(html!==renderedSvg){root.innerHTML=html;renderedSvg=html;}animations.attach(preferences.orientation);
-    label('game-title',`${sample?'Sample: ':''}${titleOf(game)}`);label('phase-badge',sample?'SAMPLE':phaseLabel(game));
+    label('game-title',titleOf(game));label('phase-badge',sample?'SAMPLE':phaseLabel(game));
     $('phase-badge').className=`status-pill${!sample&&game.isLive?' live':''}${!sample&&feedIsStale(snapshot.data,Boolean(snapshot.error))?' error':''}`;
   }else{
     renderedSvg='';root.replaceChildren();const node=document.createElement('div');node.className=`empty-scorebug${snapshot.error?' error':''}`;node.textContent=snapshot.loading?`Connecting to ${league().name}`:snapshot.error?'Unable to reach the score feed':preferences.gameId?'This event is not in the selected schedule':`No ${league().name} events for this date`;root.append(node);
@@ -362,7 +384,7 @@ function renderStyleGallery(){
   const query=$('style-search').value.trim(),all=$('all-styles').checked,favoritesOnly=$('favorite-styles-only').checked,ids=normalizeFavoriteStyleIds(preferences.favoriteStyleIds);
   const key=JSON.stringify([preferences.leagueId,preferences.styleId,query,all,favoritesOnly]),savedKey=JSON.stringify(ids);
   if(key===galleryKey&&savedKey===galleryFavoritesKey)return;
-  // A star changes one control, not the 83 SVG previews. Only a favorites-only
+  // A star changes one control, not the 84 SVG previews. Only a favorites-only
   // view needs its card list rebuilt when saved styles change.
   if(key===galleryKey&&!favoritesOnly){
     galleryFavoritesKey=savedKey;
@@ -428,6 +450,18 @@ function addLeagueOptions(select){
   }
 }
 addLeagueOptions($('league-select'));
+const appTabs=$('tab-watch').closest('[role="tablist"]');
+appTabs.addEventListener('click',event=>{const tab=event.target.closest('[data-app-view]');if(tab)setActiveView(tab.dataset.appView);});
+appTabs.addEventListener('keydown',event=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  const tabs=[...appTabs.querySelectorAll('[data-app-view]')],index=tabs.indexOf(event.target.closest('[data-app-view]'));
+  if(index<0)return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+  setActiveView(tabs[next].dataset.appView,{focus:true});
+});
+document.querySelectorAll('[data-settings-link]').forEach(link=>link.addEventListener('click',event=>{
+  event.preventDefault();setActiveView('settings');
+  requestAnimationFrame(()=>$(link.dataset.settingsLink==='downloads'?'desktop-banner':'help')?.scrollIntoView({block:'start'}));
+}));
 $('league-select').addEventListener('change',event=>changeSelection({leagueId:normalizeLeague(event.target.value),gameId:null,date:null}));
 $('favorite-current-league').addEventListener('click',toggleFavoriteLeague);
 $('dark-mode-toggle').addEventListener('change',event=>updatePreferences({darkMode:event.target.checked}));
@@ -435,9 +469,13 @@ $('auto-favorite-teams-toggle').addEventListener('change',event=>{autoFavoritePa
 $('taskbar-score-toggle').addEventListener('change',event=>updatePreferences({showTaskbarScore:event.target.checked}));
 $('style-select').addEventListener('change',event=>chooseStyle(event.target.value));
 $('favorite-current-style').addEventListener('click',()=>toggleStyleFavorite(getScorebugStyle(preferences.styleId).id));
-$('style-browser-toggle').addEventListener('click',()=>{const open=$('style-browser').hidden,panel=$('style-browser'),rect=$('style-browser-toggle').getBoundingClientRect();panel.hidden=!open;$('style-browser-toggle').setAttribute('aria-expanded',String(open));if(open){panel.style.top=`${Math.min(innerHeight-120,rect.bottom+6)}px`;panel.style.left=`${Math.max(16,Math.min(rect.left,innerWidth-960))}px`;renderStyleGallery();}});
-document.addEventListener('pointerdown',event=>{const panel=$('style-browser'),toggle=$('style-browser-toggle');if(!panel.hidden&&!panel.contains(event.target)&&!toggle.contains(event.target)){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('style-browser').hidden){$('style-browser').hidden=true;$('style-browser-toggle').setAttribute('aria-expanded','false');$('style-browser-toggle').focus();}});
+$('style-browser-toggle').addEventListener('click',()=>{
+  const open=$('style-browser').hidden;
+  $('style-browser').hidden=!open;$('style-browser-toggle').setAttribute('aria-expanded',String(open));
+  if(open)renderStyleGallery();
+});
+$('style-browser-close').addEventListener('click',()=>closeStyleBrowser({restoreFocus:true}));
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('style-browser').hidden)closeStyleBrowser({restoreFocus:true});});
 $('style-search').addEventListener('input',renderStyleGallery);$('all-styles').addEventListener('change',renderStyleGallery);$('favorite-styles-only').addEventListener('change',renderStyleGallery);
 $('favorite-search').addEventListener('focus',()=>startFavoriteSearch());
 $('favorite-search').addEventListener('input',()=>{if(!favoriteGlobalStarted)startFavoriteSearch();renderDirectory();});
@@ -446,6 +484,12 @@ const favoriteLeagueSelect=$('favorite-league-select');
 if(favoriteLeagueSelect){addLeagueOptions(favoriteLeagueSelect);favoriteLeagueSelect.value=favoriteLeague;favoriteLeagueSelect.addEventListener('change',()=>{favoriteLeague=getLeague(favoriteLeagueSelect.value)?favoriteLeagueSelect.value:'all';startFavoriteSearch();});}
 $('favorite-retry')?.addEventListener('click',()=>favoriteLeague==='all'?startFavoriteSearch({retryOnly:true}):loadDirectory(favoriteLeague,{force:true}));
 $('favorite-editor').addEventListener('toggle',()=>{if($('favorite-editor').open)startFavoriteSearch();});
+$('favorite-editor').addEventListener('toggle',()=>$('favorite-editor-toggle').setAttribute('aria-expanded',String($('favorite-editor').open)));
+$('favorite-editor-toggle').addEventListener('click',()=>{
+  $('favorite-editor').open=!$('favorite-editor').open;
+  $('favorite-editor-toggle').setAttribute('aria-expanded',String($('favorite-editor').open));
+  if($('favorite-editor').open){startFavoriteSearch();$('favorite-search').focus({preventScroll:true});}
+});
 $('follow-live').addEventListener('click',()=>{autoFavoriteSelection=null;changeSelection({gameId:null,date:null},{automatic:true});});
 $('other-live-toggle').addEventListener('click',()=>setOtherLiveExpanded(!otherLiveExpanded));
 $('game-select').addEventListener('change',event=>changeSelection({gameId:event.target.value||null}));
@@ -498,6 +542,7 @@ async function floatWidget() {
 }
 $('float-button').addEventListener('click', floatWidget);
 if (desktop) {
+  setActiveView('settings');
   document.body.dataset.mode = 'desktop';
   if ($('page-title')) $('page-title').textContent = 'Scorebug settings';
   $('desktop-controls').hidden = false; $('desktop-banner').hidden = true;
