@@ -1,6 +1,7 @@
 import { sportFor, formatPeriod } from './sports.js';
 import { statPriority } from './sport-stats.js';
 import { localTeamLogo } from './team-assets.js';
+import { teamPalette } from './scorebug.js';
 
 export const escapeHTML = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const e = escapeHTML;
@@ -30,7 +31,8 @@ export function comparisonMarkup(game, insights, { compact = false } = {}) {
   const core = priorities.map((key) => raw.find((row) => row.key === key)).filter(Boolean);
   const rows = compact ? [...core,...raw.filter(row=>!priorities.includes(row.key))].slice(0,sportFor(game)==='football'?6:8) : [...core, ...raw.filter((row) => !priorities.includes(row.key))];
   if (!rows.length) return '<p class="empty-note">Team comparisons appear when the feed reports game totals.</p>';
-  return `<table class="comparison-table"><thead><tr><th scope="col">Stat</th><th scope="col">${teamLabel(game?.away)}</th><th scope="col" class="operator"><span class="sr-only">Comparison</span></th><th scope="col">${teamLabel(game?.home)}</th></tr></thead><tbody>${rows.map((row) => `<tr><th scope="row"${row.note ? ` title="${e(row.note)}"` : ''}>${e(row.label)}${row.direction === 'lower' ? '<span class="lower-note">fewer is better</span>' : ''}</th><td class="${row.betterSide === 'away' ? 'stat-better' : ''}">${shown(row.away)}</td><td class="operator" aria-label="${row.comparison === '>' ? 'greater than' : row.comparison === '<' ? 'less than' : row.comparison === '=' ? 'equal to' : 'not comparable'}">${shown(row.comparison)}</td><td class="${row.betterSide === 'home' ? 'stat-better' : ''}">${shown(row.home)}</td></tr>`).join('')}</tbody></table>`;
+  const paint = (side) => { const p=teamPalette(game?.[side]||{},side); return `style="--team-fill:${p.fill};--team-ink:${p.ink}"`; };
+  return `<table class="comparison-table"><thead><tr><th scope="col">Stat</th><th scope="col" class="team-stat" ${paint('away')}>${teamLabel(game?.away)}</th><th scope="col" class="operator"><span class="sr-only">Comparison</span></th><th scope="col" class="team-stat" ${paint('home')}>${teamLabel(game?.home)}</th></tr></thead><tbody>${rows.map((row) => `<tr><th scope="row"${row.note ? ` title="${e(row.note)}"` : ''}>${e(row.label)}${row.direction === 'lower' ? '<span class="lower-note">fewer is better</span>' : ''}</th><td class="team-stat ${row.betterSide === 'away' ? 'stat-better' : ''}" ${paint('away')}>${shown(row.away)}</td><td class="operator" aria-label="${row.comparison === '>' ? 'greater than' : row.comparison === '<' ? 'less than' : row.comparison === '=' ? 'equal to' : 'not comparable'}">${shown(row.comparison)}</td><td class="team-stat ${row.betterSide === 'home' ? 'stat-better' : ''}" ${paint('home')}>${shown(row.home)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function metricPair(game, metric, { probability = false } = {}) {
@@ -38,7 +40,8 @@ function metricPair(game, metric, { probability = false } = {}) {
   const suffix = probability ? '%' : '';
   const away = Number(metric.away), home = Number(metric.home);
   if (![away, home].every(Number.isFinite)) return '<p class="metric-empty">Waiting for game data.</p>';
-  return `<div class="metric-pair"><span>${e(game?.away?.abbreviation || 'Away')} <strong>${away}${suffix}</strong></span><span><strong>${home}${suffix}</strong> ${e(game?.home?.abbreviation || 'Home')}</span>${Number.isFinite(metric.draw)?`<span class="draw-estimate">Draw <strong>${metric.draw}%</strong></span>`:''}</div><div class="metric-meter" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, away))}%"></span></div>`;
+  const awayPaint=teamPalette(game?.away||{},'away'),homePaint=teamPalette(game?.home||{},'home');
+  return `<div class="metric-pair"><span class="team-metric" style="--team-fill:${awayPaint.fill};--team-ink:${awayPaint.ink}">${e(game?.away?.abbreviation || 'Away')} <strong>${away}${suffix}</strong></span><span class="team-metric" style="--team-fill:${homePaint.fill};--team-ink:${homePaint.ink}"><strong>${home}${suffix}</strong> ${e(game?.home?.abbreviation || 'Home')}</span>${Number.isFinite(metric.draw)?`<span class="draw-estimate">Draw <strong>${metric.draw}%</strong></span>`:''}</div><div class="metric-meter" aria-hidden="true"><span class="metric-meter-away" style="width:${Math.max(0,Math.min(100,away))}%;background:${awayPaint.fill}"></span><span class="metric-meter-home" style="width:${Math.max(0,Math.min(100,home))}%;background:${homePaint.fill}"></span></div>`;
 }
 
 export function insightsMarkup(game, insights, { compact = false } = {}) {

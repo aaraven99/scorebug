@@ -47,6 +47,8 @@ async function runMatrix(){
     for(let index=0;index<SCOREBUG_STYLES.length;index+=take){const items=SCOREBUG_STYLES.slice(index,index+take).map(style=>{const league=LEAGUES.find(league=>league.sport===style.sport)||LEAGUES[0];return{game:fixtureForLeague(league.id,{directories}),styleId:style.id};});await sheet(`styles-${vertical?'side':'normal'}-${index/take+1}`,items,vertical,`${vertical?'Side':'Normal'} styles ${index+1}–${Math.min(index+take,SCOREBUG_STYLES.length)}`);}
   }
   for(let index=0;index<LEAGUES.length;index+=15){const items=LEAGUES.slice(index,index+15).map(league=>({game:fixtureForLeague(league.id,{directories}),styleId:defaultStyleForSport(league.sport)}));await sheet(`leagues-${index/15+1}`,items,false,`League fixtures ${index+1}–${Math.min(index+15,LEAGUES.length)}`);}
+  const ducks=directories.cfb?.teams.find(team=>team.name==='Oregon Ducks');
+  if(ducks){const game=fixtureForLeague('cfb',{directories});game.away={...game.away,...ducks,score:27};report.matrix.logoSpotChecks=[{leagueId:'cfb',team:ducks.name,styleId:'nfl-blades',logo:ducks.logo}];await sheet('oregon-ducks-blades',[{game,styleId:'nfl-blades'}],false,'Oregon Ducks · Blades');}
   if(report.matrix.assetFailures?.some(asset=>asset.src.startsWith('https:')))report.limitations.push('Some external provider images did not load during contact-sheet capture; their URLs, states, and readable replacement labels are listed under matrix.assetFailures. A failed image without a visible text fallback fails the run, as does any bundled-image failure.');
   await context.close();
 }

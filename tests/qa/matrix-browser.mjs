@@ -109,6 +109,7 @@ function inspect(svg, item, width) {
         if(possession){const overlap=intersection(rect(possession),glyphRect(score));check(overlap.width<=1.1*scale||overlap.height<=1.1*scale,'possession-score-overlap',{side,overlap});}
       }
       const logo=group.querySelector('.bug-team-logo');
+      if(logo){const badge=logo.closest('.bug-team-logo-badge'),disc=badge?.querySelector('circle');check(Boolean(disc&&visibleNode(disc)),'team-logo-has-visible-contrast-badge',{side,team:team.name});if(disc)check(getComputedStyle(disc).fill==='rgb(244, 245, 239)'&&Number(disc.getAttribute('r'))>0,'team-logo-badge-paint',{side,fill:getComputedStyle(disc).fill});}
       if(visibleNode(logo))for(const label of [...group.querySelectorAll('text')].filter(node=>!node.matches('.bug-team-logo-fallback-label')&&node.textContent.trim()===String(team.abbreviation))){const overlap=intersection(logoInkRect(logo,team),glyphRect(label));check(overlap.width<=1.1*scale||overlap.height<=1.1*scale,'logo-caption-overlap',{side,caption:label.textContent,overlap});}
       if(logo?.dataset.imageState==='error')check(!visibleNode(logo)&&Boolean(group.querySelector('.bug-team-logo-fallback-label')?.textContent.trim()),'failed-logo-has-readable-fallback',{side});
       const panel=group.querySelector('.bug-team-panel');

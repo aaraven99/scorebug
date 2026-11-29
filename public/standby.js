@@ -6,8 +6,10 @@ import { selectGame, activeGames, feedIsStale, checkedAgo, gameLabel } from './s
 import { normalizeStandbyState, normalizeStandbySlot, readStandbyState, saveStandbyState, seedStandbyFromURL, standbySelectionKey, standbyFeedKey, standbyGameURL, MAX_STANDBY_SLOTS } from './standby-model.js';
 import { createStandbyFeedPool } from './standby-feeds.js';
 import { createStandbyWakeLock } from './standby-screen.js';
+import { observeSearchableSelects } from './searchable-select.js';
 
 const $ = id => document.getElementById(id);
+observeSearchableSelects();
 let storage; try { storage = localStorage; } catch { /* Session-only display still works. */ }
 let initialState = readStandbyState(storage), hasSavedBoard = false;
 try { hasSavedBoard = Array.isArray(JSON.parse(storage?.getItem('scorebug.standby.v1') || 'null')?.slots); } catch { /* Restore from the current game instead. */ }

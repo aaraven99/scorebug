@@ -96,14 +96,14 @@ test('comparison markup keeps arithmetic signs true and highlights lower turnove
   ], teamStats: [] };
   const rows = bodyRows(comparisonMarkup(game, getGameInsights(game, data)));
   const turnovers = rows.find((row) => row.includes('>Turnovers'));
-  assert.match(turnovers, /<td class="stat-better">2<\/td><td class="operator" aria-label="less than">&lt;<\/td><td class="">6<\/td>/);
+  assert.match(turnovers, /<td class="team-stat stat-better" style="[^"]+">2<\/td><td class="operator" aria-label="less than">&lt;<\/td><td class="team-stat " style="[^"]+">6<\/td>/);
   assert.ok(turnovers.includes('fewer is better'));
   const penalties = rows.find((row) => row.includes('>Penalties'));
-  assert.match(penalties, /stat-better">8<\/td>.*less than">&lt;<\/td><td class="">10<\/td>/);
+  assert.match(penalties, /team-stat stat-better" style="[^"]+">8<\/td>.*less than">&lt;<\/td><td class="team-stat " style="[^"]+">10<\/td>/);
   const penaltyYards = rows.find((row) => row.includes('>Penalty yards'));
-  assert.match(penaltyYards, /<td class="">86<\/td>.*greater than">&gt;<\/td><td class="stat-better">70<\/td>/);
+  assert.match(penaltyYards, /<td class="team-stat " style="[^"]+">86<\/td>.*greater than">&gt;<\/td><td class="team-stat stat-better" style="[^"]+">70<\/td>/);
   const conversions = rows.find((row) => row.includes('>Third down'));
-  assert.match(conversions, /3\/10 · 30%<\/td>.*less than">&lt;<\/td><td class="stat-better">2\/5 · 40%/);
+  assert.match(conversions, /3\/10 · 30%<\/td>.*less than">&lt;<\/td><td class="team-stat stat-better" style="[^"]+">2\/5 · 40%/);
   const unavailable = rows.find((row) => row.includes('>Rushing'));
   assert.match(unavailable, /aria-label="not comparable">—/);
   assert.ok(!unavailable.includes('stat-better'));

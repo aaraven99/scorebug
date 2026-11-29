@@ -11,7 +11,7 @@ test('cross-sport selections, style and favorites survive desktop validation wit
     { leagueId: 'nba', teamId: 'nba:4', name: 'Chicago Bulls', abbreviation: 'CHI' },
     { leagueId: 'eng.1', teamId: 'eng.1:359', name: 'Arsenal', abbreviation: 'ARS' }
   ];
-  const patch = { leagueId: 'nba', gameId: 'nba:401000002', styleId: 'nba-nbc-pods', favorites, scale: 1.3 };
+  const patch = { leagueId: 'nba', gameId: 'nba:401000002', styleId: 'nba-nbc-pods', favorites, scale: 1.3, autoFavoriteTeams: true, showTaskbarScore: true };
   assert.deepEqual(cleanPatch(patch), patch);
   assert.deepEqual(cleanFavorites([...favorites, favorites[0]]), favorites);
   assert.equal(cleanPatch({ gameId: 'f1:9568' }).gameId, 'f1:9568');
@@ -70,6 +70,8 @@ test('favorite styles validate against the shared catalog and survive native sav
   assert.deepEqual(cleanPatch({favoriteStyleIds:['unknown','../../private']}),{favoriteStyleIds:[]});
   for (const invalid of [null,undefined,{},'nfl-blades',42]) assert.throws(()=>cleanPatch({favoriteStyleIds:invalid}),/must be a list/);
   assert.throws(()=>cleanPatch({darkMode:'true'}),/Invalid darkMode/);
+  assert.throws(()=>cleanPatch({autoFavoriteTeams:'yes'}),/Invalid autoFavoriteTeams/);
+  assert.throws(()=>cleanPatch({showTaskbarScore:1}),/Invalid showTaskbarScore/);
   assert.deepEqual(cleanSavedPreferences({styleId:'nfl-blades',racingRows:22}),{styleId:'nfl-blades',racingRows:22,styleAuto:false},'old settings remain valid without style favorites');
 });
 

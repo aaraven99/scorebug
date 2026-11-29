@@ -36,6 +36,8 @@ test('every reference works in normal and side layouts with the selected sport a
   for(const side of ['away','home','comparison'])assert.equal((svg.match(new RegExp(`data-details-side="${side}"`,'g'))||[]).length,1,`${style.id} ${orientation} ${side}`);
   const passive=renderScorebug(nba,{styleId:style.id,orientation,interactive:false});
   assert.doesNotMatch(passive,/role="button"|data-details-side=/);
+  const marks=(svg.match(/class="bug-team-logo(?:--contrast)?"/g)||[]).length;
+  if(marks)assert.equal((svg.match(/class="bug-team-logo-badge"/g)||[]).length,marks,`${style.id} ${orientation}: every mark has a neutral backing`);
  }
 });
 
@@ -46,6 +48,14 @@ test('team artwork cannot cross leagues when abbreviations collide',()=>{
  assert.notDeepEqual(teamLogoPresentation(nba.away).size,[4096,4096]);
  assert.equal(localTeamLogo({leagueId:'nba',abbreviation:'EVIL',logo:'https://evil.espncdn.com/track.png'}),null);
  assert.equal(localTeamLogo({leagueId:'nba',abbreviation:'EVIL',logo:'https://a.espncdn.com.evil.example/logo.png'}),null);
+});
+
+test('the Oregon Ducks mark on Blades has a neutral backing over its green panel',()=>{
+ const oregon={id:'cfb:2483',leagueId:'cfb',sport:'football',name:'Oregon Ducks',abbreviation:'ORE',score:27,color:'#00934b',logo:'https://a.espncdn.com/i/teamlogos/ncaa/500/2483.png'};
+ const svg=renderScorebug({...referenceGame,leagueId:'cfb',sport:'football',away:oregon,home:{...referenceGame.home,leagueId:'cfb',sport:'football'}},{styleId:'nfl-blades'});
+ assert.match(svg,/class="bug-team-logo-badge"[^>]*aria-hidden="true"><circle[^>]*fill="#f4f5ef"/);
+ assert.equal(localTeamLogo(oregon),'/logos/cfb/ore.png');
+ assert.match(svg,/href="\/logos\/cfb\/ore\.png"/);
 });
 
 test('timing layouts render reported sessions and classifications without inventing home and away drivers',()=>{

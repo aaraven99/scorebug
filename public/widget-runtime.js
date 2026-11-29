@@ -96,7 +96,8 @@ function render() {
     animations.attach(preferences.orientation);
     const side = possessingSide();
     if (desktop && side !== nativeDetailsSide) { nativeDetailsSide = side; window.scorebugDesktop.setDefaultDetailsSide?.(side); }
-    document.title = `${gameLabel(game)} — Scorebug`;
+    const scoreTitle = `${game.away?.abbreviation || 'Away'} ${game.away?.score ?? '—'} – ${game.home?.score ?? '—'} ${game.home?.abbreviation || 'Home'} — Scorebug`;
+    document.title = desktop && preferences.showTaskbarScore && navigator.platform.startsWith('Win') ? scoreTitle : `${gameLabel(game)} — Scorebug`;
     hint.textContent = `${game.away && game.home ? `${game.away.abbreviation} @ ${game.home.abbreviation}` : game.name || game.sessionName || 'Session'} / ${feedIsStale(snapshot.data, Boolean(snapshot.error)) || game.timingStale ? 'FEED DELAYED' : snapshot.data?.feedStatus === 'backup' ? 'BACKUP FEED' : 'LIVE FEED'}`;
   } else {
     rendered = '';

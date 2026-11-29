@@ -13,7 +13,7 @@ test('team captions remain below visible logo artwork in banners, pods and side 
     const game = referenceForLeague(leagueId);
     for (const style of SCOREBUG_STYLES) for (const orientation of ['horizontal', 'vertical']) {
       const svg = renderScorebug(game, { styleId: style.id, orientation });
-      for (const [, side, body] of svg.matchAll(/<g class="bug-team bug-team--(away|home)"[^>]*>([\s\S]*?)<\/g>/g)) {
+      for (const [, side, body] of svg.matchAll(/<g class="bug-team bug-team--(away|home)"[^>]*>([\s\S]*?)(?=<g class="bug-team bug-team--(?:away|home)"|<\/svg>)/g)) {
         const logo = body.match(/<image\b[^>]*class="bug-team-logo[^>]*>/)?.[0];
         const caption = body.match(/<text\b[^>]*class="variant-text variant-team-abbreviation"[^>]*>/)?.[0];
         if (!logo || !caption) continue;

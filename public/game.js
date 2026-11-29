@@ -10,6 +10,7 @@ import { getGameInsights } from './game-insights.js';
 import { createScoreAnimations } from './score-animation.js';
 import { createMultiSportEventTracker as createGameEventTracker } from './sport-events.js';
 import { latestPlayText, comparisonMarkup, insightsMarkup, quarterMarkup, playsMarkup, drivesMarkup, playerStatsMarkup, gameInfoMarkup, updateMarkup } from './game-view.js';
+import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
 
 const $ = (id) => document.getElementById(id);
 const bridge = window.scorebugDesktop;
@@ -86,10 +87,14 @@ function render() {
   document.title = game ? `${gameLabel(game)} — Game center` : 'Game center — Scorebug';
   const board = game ? renderScorebug(game, { idPrefix: 'game-center', styleId:preferences.styleId, racingRows:preferences.racingRows, orientation: 'horizontal', interactive: false, stale: scoreDelayed || game.timingStale }) : `<p class="empty-note">${snapshot.loading ? 'Connecting to the live feed…' : snapshot.error ? 'Unable to reach the feed. Reconnecting automatically.' : 'Choose Automatic to find a current game.'}</p>`;
   updateMarkup($('center-scorebug'), board); animations.attach('horizontal');
+  const sticky=$('sticky-scorebar');
+  updateMarkup($('sticky-scorebug'),game?renderScorebug(game,{idPrefix:'game-center-sticky',styleId:preferences.styleId,racingRows:preferences.racingRows,orientation:'horizontal',interactive:false,stale:scoreDelayed||game.timingStale}):'');
+  sticky.hidden=!game||window.scrollY<240;
   text('center-status', game ? [game.status, game.broadcast, game.venue].filter(Boolean).join(' · ') : 'The last received score stays visible if a feed is interrupted.');
   $('center-league-select').value = preferences.leagueId;
   renderStyleOptions();
   $('center-style-select').value = preferences.styleId;
+  syncSearchableSelects();
   const standbyURL = new URL('/standby.html', location.origin);
   standbyURL.searchParams.set('league', preferences.leagueId);
   standbyURL.searchParams.set('style', preferences.styleId);
@@ -141,12 +146,13 @@ function choose(patch) {
   return updatePreferences(patch,{updateURL:true});
 }
 for(const league of LEAGUES)$('center-league-select').add(new Option(league.name,league.id));
+observeSearchableSelects();
 $('center-league-select').addEventListener('change',event=>choose({leagueId:event.target.value,gameId:null,date:null}));
 $('center-style-select').addEventListener('change',event=>choose({styleId:event.target.value,styleAuto:false}));
 $('center-game-select').addEventListener('change', (event) => choose({ gameId: event.target.value || null }));
 $('center-automatic').addEventListener('click', () => choose({ gameId: null, date: null }));
 $('center-refresh').addEventListener('click', () => { poller.refresh(); summaries.refresh(); });
-function renderFullscreen() { text('center-fullscreen', (bridge ? nativeFullscreen : Boolean(document.fullscreenElement)) ? 'Exit full screen' : 'Full screen'); }
+function renderFullscreen() { const active=bridge?nativeFullscreen:Boolean(document.fullscreenElement);text('center-fullscreen',active?'Exit full screen':'Full screen');document.body.dataset.fullscreen=String(active); }
 $('center-fullscreen').addEventListener('click', async () => {
   try {
     if (bridge?.setGameCenterFullscreen) { const next = await bridge.setGameCenterFullscreen(!nativeFullscreen); nativeFullscreen = Boolean(next?.fullscreen); }
@@ -157,6 +163,7 @@ $('center-fullscreen').addEventListener('click', async () => {
   } catch { notice('Full screen is unavailable here. Try Standby for a view that fits your screen.'); }
 });
 document.addEventListener('fullscreenchange', renderFullscreen);
+window.addEventListener('scroll',()=>{$('sticky-scorebar').hidden=!currentGame||window.scrollY<240;},{passive:true});
 if (bridge?.getGameCenterState) {
   bridge.onGameCenterState?.((state) => { nativeFullscreen = Boolean(state?.fullscreen); renderFullscreen(); });
   bridge.getGameCenterState().then((state) => { nativeFullscreen = Boolean(state?.fullscreen); renderFullscreen(); }).catch(() => {});

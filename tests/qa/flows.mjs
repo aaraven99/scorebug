@@ -64,10 +64,26 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
   const screenshot=async(page,name)=>{const file=`screenshots/${name}-${engine}.png`;await page.screenshot({path:`${outDir}/${file}`,fullPage:true});screenshots.push({file,kind:'user-flow',manuallyReviewed:false});};
   const prefs=page=>page.evaluate(async()=> (await import('/score-client.js')).getPreferences());
   const waitBoard=(page,selector,leagueId,styleId)=>page.waitForFunction(({selector,leagueId,styleId})=>{const svg=document.querySelector(selector);return svg?.dataset.leagueId===leagueId&&(!styleId||svg.dataset.styleId===styleId);},{selector,leagueId,styleId},{timeout:8000});
+  const makeSearchAware=page=>{
+    if(page.__scorebugSearchAware)return;
+    page.__scorebugSearchAware=true;
+    const native=page.selectOption.bind(page);
+    page.selectOption=async(selector,value,...options)=>{
+      const combo=page.locator(`${selector}-search`);
+      if(!await combo.count())return native(selector,value,...options);
+      const chosen=String(Array.isArray(value)?value[0]:value);
+      const label=await page.locator(selector).locator('option').evaluateAll((items,want)=>items.find(item=>item.value===want)?.textContent?.trim()||want,chosen);
+      await combo.fill(label);
+      const list=page.locator(`${selector}-options [role="option"]`),values=await list.evaluateAll(items=>items.map(item=>item.dataset.value)),index=values.indexOf(chosen);
+      if(index<0)throw new Error(`Searchable option ${chosen} was not found for ${selector}`);
+      await list.nth(index).click();
+      return [chosen];
+    };
+  };
   const makeContext=async({mobile=false,wakeMode,fullscreenMode}={})=>{
     const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1366,height:900},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,reducedMotion:'no-preference'});
     await context.addInitScript(installMetrics);if(wakeMode)await context.addInitScript(installScreenMocks,{wakeMode,fullscreenMode});
-    await observeBrowserErrors(context,{result,baseURL});
+    await observeBrowserErrors(context,{result,baseURL});context.on('page',makeSearchAware);
     const net={requests:[],active:0,maxActive:0,teamActive:0,teamMaxActive:0,modes:{},summaryMode:'ok',expectedFailures:new Map(),expectedImageFailures:new Map(),requestFailures:[]};
     const settleRoute=async(route,action,options)=>{
       try{return await route[action](options);}
@@ -113,11 +129,14 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
 
   for(let pass=1;pass<=passes;pass++){
     console.log(`Flows ${engine}: pass ${pass}/${passes}`);
-    const {context,net}=await makeContext(),page=await context.newPage();activePage=page;
+    const {context,net}=await makeContext(),page=await context.newPage();makeSearchAware(page);activePage=page;
     await page.goto(baseURL);await waitBoard(page,'#scorebug-preview svg.scorebug','nfl');
     const originalMetrics=await page.evaluate(()=>window.__qaMetrics());
     await check(`p${pass}:all-league-style-dropdowns`,async()=>{
       equal(await page.locator('#league-select option').count(),LEAGUES.length,'All supported leagues are selectable');
+      await page.locator('#league-select-search').fill('Premier');await page.locator('#league-select-options [data-value="epl"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','epl');
+      await page.locator('#style-select-search').fill('Blades');await page.locator('#style-select-options [data-value="nfl-blades"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','epl','nfl-blades');
+      equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'false');await page.locator('#style-browser-toggle').click();equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'true');await page.locator('#style-browser-toggle').click();
       for(const league of LEAGUES){
         await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg.scorebug',league.id);
         const options=await page.locator('#style-select option').evaluateAll(nodes=>nodes.map(node=>node.value));
@@ -147,6 +166,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     await check(`p${pass}:global-directory-search-and-favorites`,async()=>{
       await page.locator('#favorite-editor > summary').click();await page.locator('#favorite-search').fill('Chicago Bears');
       await page.waitForFunction(()=>document.querySelector('#favorite-directory-status')?.textContent.includes('30 of 30'),null,{timeout:20000});
+      await page.evaluate(async()=>{await(await import('/score-client.js')).updatePreferences({autoFavoriteTeams:false});});
       const before=await prefs(page),teamRequests=net.requests.filter(request=>request.kind==='teams').length;let saved=0;
       equal(Object.keys(directories).length,LEAGUES.length,'Every league needs an audited directory fixture; tiny visual fixtures do not satisfy all-team coverage');
       for(const league of LEAGUES){
@@ -166,7 +186,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await page.evaluate(async()=>{await(await import('/score-client.js')).updatePreferences({favorites:[]});});
     });
     await check(`p${pass}:favorite-leagues-dark-mode-and-other-live-leagues`,async()=>{
-      const discovery=await makeContext(),browse=await discovery.context.newPage();activePage=browse;
+      const discovery=await makeContext(),browse=await discovery.context.newPage();makeSearchAware(browse);activePage=browse;
       discovery.net.modes.nba='no-live';await browse.goto(`${baseURL}?league=nba`);await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
       await browse.waitForFunction(()=>!document.querySelector('#other-live-toggle').hidden);
       await browse.locator('#favorite-current-league').click();
@@ -187,8 +207,23 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       equal((await prefs(browse)).darkMode,true);await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
       await browse.waitForFunction(()=>document.body.dataset.theme==='dark'&&document.querySelector('#dark-mode-toggle').checked);
       if(pass===1)await screenshot(browse,'settings-dark-mode');
+      await browse.locator('#auto-favorite-teams-toggle').uncheck();equal((await prefs(browse)).autoFavoriteTeams,false);await browse.locator('#auto-favorite-teams-toggle').check();equal((await prefs(browse)).autoFavoriteTeams,true);
       await browse.locator('#dark-mode-toggle').uncheck();await browse.waitForFunction(()=>document.body.dataset.theme==='light');
       await discovery.context.close();activePage=page;
+    });
+    await check(`p${pass}:favorite-team-auto-start-setting`,async()=>{
+      const live=scoreboardForLeague('nfl',{directories}).games.find(game=>game.phase==='live'||game.isLive);
+      truth(Boolean(live),'The deterministic NFL fixture includes a live game');
+      const favorite=live.home;
+      const run=async(enabled)=>{
+        const isolated=await makeContext(),follow=await isolated.context.newPage();makeSearchAware(follow);isolated.net.modes.nba='no-live';
+        await follow.addInitScript(saved=>localStorage.setItem('scorebug.preferences.v2',JSON.stringify(saved)),{leagueId:'nba',gameId:null,date:null,styleId:'nba-nbc-pods',favorites:[{leagueId:'nfl',teamId:favorite.id,name:favorite.name,abbreviation:favorite.abbreviation}],autoFavoriteTeams:enabled});
+        activePage=follow;await follow.goto(`${baseURL}?league=nba`);
+        if(enabled){await follow.waitForFunction(()=>{const p=JSON.parse(localStorage.getItem('scorebug.preferences.v2')||'{}');return p.leagueId==='nfl'&&Boolean(p.gameId);},null,{timeout:12000});await waitBoard(follow,'#scorebug-preview svg.scorebug','nfl');truth((await prefs(follow)).autoFavoriteTeams,'A live favorited team starts its scorebug automatically');}
+        else{await waitBoard(follow,'#scorebug-preview svg.scorebug','nba');await follow.waitForTimeout(700);equal((await prefs(follow)).leagueId,'nba','Turning automatic favorite-game switching off keeps the selected league');equal((await prefs(follow)).autoFavoriteTeams,false);truth(!(await follow.locator('#selection-mode').innerText()).startsWith('Automatically following your live favorite:'),'Disabled auto-follow never claims it is following a favorite game');}
+        await isolated.context.close();
+      };
+      await run(true);await run(false);
     });
     await check(`p${pass}:popout-shared-style-side-rows-and-game-center`,async()=>{
       await page.selectOption('#league-select','nba');await page.selectOption('#style-select','nfl-blades');await page.locator('button[data-orientation="vertical"]').click();

@@ -15,6 +15,7 @@ import { createFavoritesFeed } from './favorites.js';
 import { createAllLeagueLiveFeed } from './live-leagues.js';
 import { createFavoriteDirectoryStore, favoriteFromTeam, favoriteSearchKey, favoriteTeamKey, searchFavoriteTeams } from './favorite-search.js';
 import { widgetPopupSize } from './widget-layout.js';
+import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
 import { initializePreferences, getPreferences, updatePreferences, onPreferences, selectGame, activeGames, ScoreboardPoller, feedIsStale, checkedAgo, gameLabel } from './score-client.js';
 
 const $ = id => document.getElementById(id);
@@ -24,6 +25,7 @@ if (!getLeague(preferences.leagueId)) preferences = await updatePreferences({lea
 let snapshot = {data:null,error:null,loading:true}, currentSnapshot=snapshot, datedSnapshot=snapshot;
 let reference=false, demoReference=false, demoSequence=0, previewContext=null, pipWindow=null, toastTimer, renderedSvg='', lastFavorites='', galleryKey='';
 let favoriteStylesKey=null, favoriteLeaguesKey=null, galleryFavoritesKey='', styleFavoriteWrite=Promise.resolve(), leagueFavoriteWrite=Promise.resolve();
+let autoFavoriteSelection=null, autoFavoritePaused=false;
 let directory=[], directoryLeague=null, favoriteLeague='all', favoriteAdding=false, favoriteResultsKey='', favoriteCoverageKey='', favoriteGlobalStarted=false;
 const directoryStore=createFavoriteDirectoryStore({onChange:directoryChanged});
 const directoryController={abort:()=>directoryStore.stop()};
@@ -41,7 +43,9 @@ function updateActivity(){activity.setGame(reference?null:selectGame(snapshot.da
 function floatingSize(){return widgetPopupSize(preferences);}
 function resizeFloatingWindow(){if(!pipWindow||pipWindow.closed)return;try{const size=floatingSize();pipWindow.resizeTo(size.width,size.height);}catch{}}
 function defaultStyle(leagueId){const sport=getLeague(leagueId)?.sport;return defaultStyleForSport(sport);}
-function changeSelection(patch){
+function changeSelection(patch, { automatic = false } = {}){
+  if(!automatic)autoFavoriteSelection=null;
+  autoFavoritePaused=!automatic;
   reference=false;demoReference=false;animations.clearDemo();
   if(patch.leagueId && patch.leagueId!==preferences.leagueId){patch={gameId:null,date:null,...(preferences.styleAuto!==false?{styleId:defaultStyle(patch.leagueId)}:{}),...patch};previewDetails.close({immediate:true});}
   return updatePreferences(patch,{updateURL:true});
@@ -165,6 +169,14 @@ function renderFavorites(){
     renderDirectory();
   }
   const {games,unavailable,pending}=favoritesFeed.result();
+  if(preferences.autoFavoriteTeams!==false&&!autoFavoritePaused&&!preferences.date&&(!preferences.gameId||preferences.gameId===autoFavoriteSelection)){
+    const next=games.find(game=>game.phase==='live'&&!game.favoriteFeedDelayed);
+    if(next&&next.id!==autoFavoriteSelection){autoFavoriteSelection=next.id;updatePreferences({leagueId:gameLeague(next),gameId:next.id,date:null}).catch(()=>{autoFavoriteSelection=null;});}
+  }
+  if(autoFavoriteSelection&&preferences.gameId===autoFavoriteSelection&&!feedIsStale(currentSnapshot.data,Boolean(currentSnapshot.error))){
+    const followed=selectGame(currentSnapshot.data?.games,preferences);
+    if(followed?.phase==='final'){autoFavoriteSelection=null;updatePreferences({gameId:null,date:null}).catch(()=>{});}
+  }
   favoriteList.render(games,{selectedId:preferences.gameId,showLeague:true});
   label('favorites-count',favorites.length?`${games.length} playing now`:'');
   label('favorites-message',!favorites.length?'Add your teams for a shortcut when they’re playing.':games.length?'Your live favorites. These games also remain in their league’s Live now list.':pending?'Checking your favorite teams…':unavailable?'Some favorite feeds are delayed. Reconnecting automatically.':'None of your favorites are playing live right now.');
@@ -264,9 +276,10 @@ function renderLiveGames(){
   const canSearchOther=Boolean(currentSnapshot.data&&!currentSnapshot.error&&!feedIsStale(currentSnapshot.data)&&games.length===0);
   $('other-live-toggle').hidden=!canSearchOther;
   if(!canSearchOther&&otherLiveExpanded)setOtherLiveExpanded(false);
-  const automatic=!preferences.gameId&&!preferences.date,pinned=preferences.gameId?selectGame(snapshot.data?.games,preferences):null;
+  const automatic=(!preferences.gameId&&!preferences.date)||preferences.gameId===autoFavoriteSelection,pinned=preferences.gameId?selectGame(snapshot.data?.games,preferences):null;
+  const followingFavorite=preferences.gameId===autoFavoriteSelection&&Boolean(pinned);
   $('follow-live').setAttribute('aria-pressed',String(automatic));
-  label('selection-mode',automatic?'Automatic follows a live favorite in this league first, then another active game.':pinned?`Pinned to ${shortTitle(pinned)}. Choose Automatic to follow live games again.`:preferences.gameId?'Your selected event stays pinned. Choose Automatic to follow live games again.':'Browsing a date. Live now still shows the current events.');
+  label('selection-mode',followingFavorite?`Automatically following your live favorite: ${shortTitle(pinned)}.`:automatic?'Automatic follows a live favorite in this league first, then another active game.':pinned?`Pinned to ${shortTitle(pinned)}. Choose Automatic to follow live games again.`:preferences.gameId?'Your selected event stays pinned. Choose Automatic to follow live games again.':'Browsing a date. Live now still shows the current events.');
   favoritesFeed.sync(preferences,currentSnapshot);renderFavorites();
 }
 let demoSport=null,demoGame=null;
@@ -388,7 +401,10 @@ function renderPreferences(){
   $('date-input').value=preferences.date?`${preferences.date.slice(0,4)}-${preferences.date.slice(4,6)}-${preferences.date.slice(6,8)}`:'';$('snap-checkbox').checked=preferences.snapEnabled!==false;$('lock-checkbox').checked=Boolean(preferences.locked);
   for(const button of $('anchor-grid').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.anchor===preferences.anchor));
   renderStyleFavorites();renderFavoriteLeagues();$('league-select').value=preferences.leagueId;$('style-select').value=getScorebugStyle(preferences.styleId)?.id||'nfl-blades';
+  syncSearchableSelects();
   $('dark-mode-toggle').checked=Boolean(preferences.darkMode);document.body.dataset.theme=preferences.darkMode?'dark':'light';
+  $('auto-favorite-teams-toggle').checked=preferences.autoFavoriteTeams!==false;
+  $('taskbar-score-toggle').checked=Boolean(preferences.showTaskbarScore);
   label('style-note',styleDescription(preferences.styleId,sampleGame())||'The selected look uses the current sport’s scores and information.');renderStyleGallery();renderOtherLiveGames();
 }
 function renderSelectedFeed(state){snapshot=state;renderPreview();renderGames();renderLiveGames();renderHealth();updateActivity();}
@@ -415,9 +431,13 @@ addLeagueOptions($('league-select'));
 $('league-select').addEventListener('change',event=>changeSelection({leagueId:normalizeLeague(event.target.value),gameId:null,date:null}));
 $('favorite-current-league').addEventListener('click',toggleFavoriteLeague);
 $('dark-mode-toggle').addEventListener('change',event=>updatePreferences({darkMode:event.target.checked}));
+$('auto-favorite-teams-toggle').addEventListener('change',event=>{autoFavoritePaused=false;autoFavoriteSelection=null;updatePreferences({autoFavoriteTeams:event.target.checked});});
+$('taskbar-score-toggle').addEventListener('change',event=>updatePreferences({showTaskbarScore:event.target.checked}));
 $('style-select').addEventListener('change',event=>chooseStyle(event.target.value));
 $('favorite-current-style').addEventListener('click',()=>toggleStyleFavorite(getScorebugStyle(preferences.styleId).id));
-$('style-browser-toggle').addEventListener('click',()=>{const open=$('style-browser').hidden;$('style-browser').hidden=!open;$('style-browser-toggle').setAttribute('aria-expanded',String(open));renderStyleGallery();});
+$('style-browser-toggle').addEventListener('click',()=>{const open=$('style-browser').hidden,panel=$('style-browser'),rect=$('style-browser-toggle').getBoundingClientRect();panel.hidden=!open;$('style-browser-toggle').setAttribute('aria-expanded',String(open));if(open){panel.style.top=`${Math.min(innerHeight-120,rect.bottom+6)}px`;panel.style.left=`${Math.max(16,Math.min(rect.left,innerWidth-960))}px`;renderStyleGallery();}});
+document.addEventListener('pointerdown',event=>{const panel=$('style-browser'),toggle=$('style-browser-toggle');if(!panel.hidden&&!panel.contains(event.target)&&!toggle.contains(event.target)){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('style-browser').hidden){$('style-browser').hidden=true;$('style-browser-toggle').setAttribute('aria-expanded','false');$('style-browser-toggle').focus();}});
 $('style-search').addEventListener('input',renderStyleGallery);$('all-styles').addEventListener('change',renderStyleGallery);$('favorite-styles-only').addEventListener('change',renderStyleGallery);
 $('favorite-search').addEventListener('focus',()=>startFavoriteSearch());
 $('favorite-search').addEventListener('input',()=>{if(!favoriteGlobalStarted)startFavoriteSearch();renderDirectory();});
@@ -426,7 +446,7 @@ const favoriteLeagueSelect=$('favorite-league-select');
 if(favoriteLeagueSelect){addLeagueOptions(favoriteLeagueSelect);favoriteLeagueSelect.value=favoriteLeague;favoriteLeagueSelect.addEventListener('change',()=>{favoriteLeague=getLeague(favoriteLeagueSelect.value)?favoriteLeagueSelect.value:'all';startFavoriteSearch();});}
 $('favorite-retry')?.addEventListener('click',()=>favoriteLeague==='all'?startFavoriteSearch({retryOnly:true}):loadDirectory(favoriteLeague,{force:true}));
 $('favorite-editor').addEventListener('toggle',()=>{if($('favorite-editor').open)startFavoriteSearch();});
-$('follow-live').addEventListener('click',()=>changeSelection({gameId:null,date:null}));
+$('follow-live').addEventListener('click',()=>{autoFavoriteSelection=null;changeSelection({gameId:null,date:null},{automatic:true});});
 $('other-live-toggle').addEventListener('click',()=>setOtherLiveExpanded(!otherLiveExpanded));
 $('game-select').addEventListener('change',event=>changeSelection({gameId:event.target.value||null}));
 $('date-input').addEventListener('change',event=>changeSelection({date:event.target.value.replaceAll('-','')||null,gameId:null}));
@@ -491,6 +511,8 @@ if (desktop) {
   $('floating-hint').textContent = 'Pin it with PowerToys: Win + Ctrl + T. For automatic snapping, use the desktop app.';
 }
 if (!desktop) $('mode-label').textContent = 'Browser window';
+observeSearchableSelects();
+$('taskbar-score-option').hidden=!(desktop&&navigator.platform.startsWith('Win'));
 
 let disposeUpdates=mountDesktopUpdates($('desktop-updates'));
 $('other-games').open=Boolean(preferences.date);

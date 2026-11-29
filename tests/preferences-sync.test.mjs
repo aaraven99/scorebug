@@ -203,3 +203,19 @@ test('storage-only deliveries are read-only and channel sync remains usable when
     assert.equal(env.writes.length,baseline);assert.equal(env.channels[0].sent.length,0);
   }finally{env.restore();}
 });
+
+test('favorite auto-start and Windows taskbar score switches persist and sync as booleans',async()=>{
+  const env=environment();
+  try{
+    const client=await env.client();
+    assert.equal(client.getPreferences().autoFavoriteTeams,true);
+    assert.equal(client.getPreferences().showTaskbarScore,false);
+    await client.updatePreferences({autoFavoriteTeams:false,showTaskbarScore:true});
+    const next=await env.client();
+    assert.equal(next.getPreferences().autoFavoriteTeams,false);
+    assert.equal(next.getPreferences().showTaskbarScore,true);
+    await assert.doesNotReject(()=>next.updatePreferences({autoFavoriteTeams:true,showTaskbarScore:false}));
+    assert.equal(next.getPreferences().autoFavoriteTeams,true);
+    assert.equal(next.getPreferences().showTaskbarScore,false);
+  }finally{env.restore();}
+});

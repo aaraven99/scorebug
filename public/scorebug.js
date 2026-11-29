@@ -73,7 +73,10 @@ function logoImage(team, centerX, centerY, maxWidth, maxHeight) {
   const scale = Math.min(maxWidth / (right - left), maxHeight / (bottom - top));
   const x = centerX - (left + right) / 2 * scale;
   const y = centerY - (top + bottom) / 2 * scale;
-  return `<image class="bug-team-logo${outline ? ' bug-team-logo--contrast' : ''}" href="${escape(href)}" x="${x}" y="${y}" width="${size[0] * scale}" height="${size[1] * scale}" preserveAspectRatio="xMidYMid meet" data-scorebug-image="" data-image-state="image" data-fallback-label="${escape(imageFallbackLabel(team))}" data-fallback-name="${escape(String(team.name || team.shortName || team.abbreviation || 'Team').slice(0, 160))}" data-fallback-x="${centerX}" data-fallback-y="${centerY}" data-fallback-width="${maxWidth}" data-fallback-height="${maxHeight}"/>`;
+  // A light badge separates dark green, navy, and black artwork from any
+  // team's colored panel while preserving the source logo's original colors.
+  const badgeRadius = Math.max(7, Math.min(maxHeight * .49, maxWidth * .49));
+  return `<g class="bug-team-logo-badge" aria-hidden="true"><circle cx="${centerX}" cy="${centerY}" r="${badgeRadius}" fill="#f4f5ef" stroke="#111914" stroke-width="1.35"/><image class="bug-team-logo${outline ? ' bug-team-logo--contrast' : ''}" href="${escape(href)}" x="${x}" y="${y}" width="${size[0] * scale}" height="${size[1] * scale}" preserveAspectRatio="xMidYMid meet" data-scorebug-image="" data-image-state="image" data-fallback-label="${escape(imageFallbackLabel(team))}" data-fallback-name="${escape(String(team.name || team.shortName || team.abbreviation || 'Team').slice(0, 160))}" data-fallback-x="${centerX}" data-fallback-y="${centerY}" data-fallback-width="${maxWidth}" data-fallback-height="${maxHeight}"/></g>`;
 }
 
 function teamLogo(team, side) {

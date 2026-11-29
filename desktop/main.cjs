@@ -22,6 +22,8 @@ const DEFAULTS = Object.freeze({
   favorites: [],
   favoriteStyleIds: [],
   darkMode: false,
+  autoFavoriteTeams: true,
+  showTaskbarScore: false,
   team: null,
   date: null,
   scale: 1,
@@ -88,8 +90,8 @@ if (SMOKE_TEST) {
 if (process.platform === 'win32') app.setAppUserModelId('dev.aarav.scorebug');
 
 function publicPreferences() {
-  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, favoriteStyleIds, darkMode, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
-  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), favoriteStyleIds: [...favoriteStyleIds], darkMode, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
+  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, favoriteStyleIds, darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
+  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), favoriteStyleIds: [...favoriteStyleIds], darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
 }
 
 function orientationForAnchor(anchor) {
@@ -178,6 +180,7 @@ function setPreferences(patch) {
   const leagueChanged = clean.leagueId !== undefined && clean.leagueId !== preferences.leagueId;
   const styleChanged = clean.styleId !== undefined && clean.styleId !== preferences.styleId;
   preferences = { ...preferences, ...clean };
+  if (widget && process.platform === 'win32' && Object.hasOwn(clean, 'showTaskbarScore')) widget.setSkipTaskbar(!preferences.showTaskbarScore);
   if (leagueChanged) {
     if (!Object.hasOwn(clean, 'gameId')) preferences.gameId = null;
     if (!Object.hasOwn(clean, 'team')) preferences.team = null;
@@ -615,7 +618,7 @@ function createWidget() {
     transparent: true,
     backgroundColor: '#00000000',
     alwaysOnTop: true,
-    skipTaskbar: true,
+    skipTaskbar: !(process.platform === 'win32' && preferences.showTaskbarScore),
     resizable: false,
     maximizable: false,
     fullscreenable: false,

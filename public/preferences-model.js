@@ -77,7 +77,7 @@ export function normalizePreferencePatch(patch = {}) {
   if (['horizontal', 'vertical'].includes(patch.orientation)) result.orientation = patch.orientation;
   if (Object.hasOwn(patch,'anchor') && patch.anchor === null) result.anchor = null;
   if (/^(?:top|bottom)-(?:left|center|right)$|^middle-(?:left|right)$|^center$/.test(patch.anchor || '')) result.anchor = patch.anchor;
-  for (const key of ['snapEnabled', 'locked', 'styleAuto', 'darkMode']) if (typeof patch[key] === 'boolean') result[key] = patch[key];
+  for (const key of ['snapEnabled', 'locked', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'showTaskbarScore']) if (typeof patch[key] === 'boolean') result[key] = patch[key];
   if (['top', 'bottom'].includes(patch.contentAlignment)) result.contentAlignment = patch.contentAlignment;
   return result;
 }
