@@ -69,5 +69,3 @@
 @font-face{font-family:"Scorebug Condensed";src:url('/fonts/BarlowCondensed-Bold.ttf') format('truetype');font-style:normal;font-weight:700;font-display:swap}
 @font-face{font-family:"Scorebug Condensed";src:url('/fonts/BarlowCondensed-ExtraBold.ttf') format('truetype');font-style:normal;font-weight:800 900;font-display:swap}
 .scorebug--variant[data-style-variant="nba-pods"] .variant-score,.scorebug--variant[data-style-variant="large"] .variant-score,.scorebug--variant[data-style-variant="school"] .variant-score,.scorebug--variant[data-style-variant="college-dark"] .variant-score,.scorebug--variant[data-style-variant="cbb-center"] .variant-score,.scorebug--variant[data-style-variant="gridiron"] .variant-score,.scorebug--variant[data-style-variant="compact-pill"] .variant-score{font-family:"Scorebug Condensed",Arial,sans-serif;letter-spacing:0}
-.scorebug .bug-team-logo-badge{pointer-events:none}
-.scorebug .bug-team-logo-badge circle{vector-effect:non-scaling-stroke}

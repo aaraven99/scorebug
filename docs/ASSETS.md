@@ -4,7 +4,7 @@
 
 The original PNG files in `public/logos/` were retrieved on November 26, 2026. Thirty-one use artwork listed in ESPN's [NFL teams catalog](https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=40); Chicago uses the catalog's secondary C logo. The Rams use the original full-color monogram from the team's own brand asset archive, as described below. They are bundled so the scorebug can display every team without fetching images from a remote CDN.
 
-The source PNG bytes and colors are unmodified. The renderer fits each mark's measured nontransparent bounds into the available space, preserves its aspect ratio, and leaves the surrounding desktop transparent. This corrects the excessive square padding that previously made wide marks too small. The Giants and Jets receive a thin light contour within their matching team panels. Every mark now sits over a small neutral roundel with a dark outline, keeping green, navy and black artwork distinct from similarly colored team panels while preserving each logo’s original colors.
+The source PNG bytes and colors are unmodified. The renderer fits each mark's measured nontransparent bounds into the available space, preserves its aspect ratio, and leaves the surrounding desktop transparent. This corrects the excessive square padding that previously made wide marks too small. The Giants and Jets receive a thin light contour only within their team panels so their blue and green artwork stays visible against the matching background. Other marks use their original outlines and a small shadow; no logo is converted to monochrome or placed in a white box.
 
 Team names and logos belong to their respective teams and/or the NFL. They identify teams in this unofficial scoreboard. This project is not affiliated with or endorsed by the NFL, its teams, ESPN, or FOX, and does not grant a license to those marks. The source URLs below identify the artwork used.
 
@@ -73,11 +73,10 @@ No FOX wordmark or other broadcaster identity is included. The layout does not r
 
 ## Additional sports, version 2.0
 
-The 108 bundled NBA, WNBA, MLB, NHL and Oregon Ducks PNGs below are unmodified originals retrieved from ESPN team metadata. Their visible alpha bounds are measured in `public/team-logo-artwork.js` so marks with different transparent padding stay centered. Namespaces keep matching abbreviations in different leagues separate. Other competitions use the provider's original HTTPS logo when available and a team abbreviation otherwise. The Oregon Ducks PNG is additionally bundled because its green O disappears against the Ducks’ green score panel. Team marks belong to their respective owners.
+The 107 bundled NBA, WNBA, MLB and NHL PNGs below are unmodified originals retrieved from ESPN team metadata. Their visible alpha bounds are measured in `public/team-logo-artwork.js` so marks with different transparent padding stay centered. Namespaces keep matching abbreviations in different leagues separate. Other competitions use the provider's original HTTPS logo when available and a team abbreviation otherwise. Team marks belong to their respective owners.
 
 | League | Team | Source |
 | --- | --- | --- |
-| CFB | Oregon Ducks | [Original PNG](https://a.espncdn.com/i/teamlogos/ncaa/500/2483.png) |
 | MLB | Arizona Diamondbacks | [Original PNG](https://a.espncdn.com/i/teamlogos/mlb/500/ari.png) |
 | MLB | Athletics | [Original PNG](https://a.espncdn.com/i/teamlogos/mlb/500/ath.png) |
 | MLB | Atlanta Braves | [Original PNG](https://a.espncdn.com/i/teamlogos/mlb/500/atl.png) |
