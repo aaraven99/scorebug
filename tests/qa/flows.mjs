@@ -270,6 +270,13 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
           if(index===0){await page.selectOption('#demo-event',event.kind);await page.locator('#demo-play').click();}
           const overlay=page.locator('.score-animation');await overlay.waitFor({state:'visible'});await page.waitForFunction(kind=>document.querySelector('.score-animation')?.dataset.kind===kind,event.kind);
           equal(await overlay.locator('.score-animation-title').innerText(),event.title);equal(await overlay.getAttribute('data-demo'),'true');
+          if(event.kind==='touchdown'){
+            const colorTreatment=await overlay.evaluate(node=>{const style=getComputedStyle(node),rail=getComputedStyle(node,'::before'),mark=getComputedStyle(node.querySelector('.score-animation-art'));return{eventColor:node.style.getPropertyValue('--event-color'),background:style.backgroundImage,border:style.borderTopColor,railWidth:parseFloat(rail.width),railBackground:rail.backgroundImage,markBorder:mark.borderTopColor};});
+            truth(/^#[\da-f]{6}$/i.test(colorTreatment.eventColor),'Touchdown color comes from the scoring team');
+            truth(colorTreatment.background.startsWith('linear-gradient(')&&colorTreatment.border!=='rgba(255, 255, 255, 0.15)','Touchdown banner has a team-tinted background and border');
+            truth(colorTreatment.railWidth>=7&&colorTreatment.railBackground!=='none'&&colorTreatment.markBorder!=='rgba(255, 255, 255, 0.28)','Touchdown has a visible team-color rail and mark ring');
+            if(pass===1&&league.id==='nfl')await screenshot(page,'touchdown-animation');
+          }
           if(event.scope==='session'){truth(await page.locator('#demo-competitor-control').isHidden(),'Session events hide driver selector');equal(await overlay.locator('.score-animation-player-name,.score-animation-team-name,.score-animation-player-photo').count(),0);}
           await page.waitForFunction(kind=>window.__qaAnimationEvents.some(event=>event.kind===kind&&event.type==='animationend'&&event.name==='score-enter'),event.kind);
           // Queue the next demo through the real UI. Switching to a different
