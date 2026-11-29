@@ -454,14 +454,16 @@ function pitwallTiming(ctx) {
     const gap=entry.gap??entry.time??entry.status??'—';
     const interval=entry.interval?`INT ${entry.interval}`:entry.time?`TIME ${entry.time}`:'';
     const quali=Array.isArray(entry.qualifyingTimes)?entry.qualifyingTimes.map((time,lap)=>time?`Q${lap+1} ${time}`:null).filter(Boolean):[];
+    const compact=rowH<30;
     const details=[entry.number?`#${entry.number}`:null,team,entry.laps!=null?`${entry.laps} LAPS`:null,entry.tyre?String(entry.tyre).toUpperCase():null,entry.stintNumber!=null?`STINT ${entry.stintNumber}`:null,entry.tyreAgeAtStart!=null?`AGE@START ${entry.tyreAgeAtStart}L`:null,interval,...quali,entry.status].filter(Boolean);
-    const detailLine=vertical?details.filter(item=>item.length<=16).slice(0,2).join(' · '):details.join(' · ');
+    const conciseDetails=details.filter(item=>item.length<=16);
+    const detailLine=vertical?(compact?[conciseDetails[0],entry.tyre?String(entry.tyre).toUpperCase():conciseDetails[1]].filter(Boolean).slice(0,2):conciseDetails.slice(0,2)).join(' · '):details.join(' · ');
     const background=index%2?'#1c2820':'#17221b';
     const nameWidth=vertical?70:Math.max(76,w-160);
     const gapWidth=vertical?48:76;
     const gapSize=vertical?9:10.5;
     const textY=vertical?y+11:y+12;
-    const secondY=vertical?y+21:y+24;
+    const secondY=Math.min(vertical?y+21:y+24,y+rowH-4);
     const gapText=vertical?gap:gap.length>13?gap.slice(0,12):gap;
     const accessible=[`Position ${position}`,fullName,entry.number?`car ${entry.number}`:null,team,gap?`gap ${gap}`:null,entry.interval?`interval ${entry.interval}`:null,entry.time?`time ${entry.time}`:null,entry.tyre?`tyre ${entry.tyre}`:null,entry.tyreAgeAtStart!=null?`tyre age at stint start ${entry.tyreAgeAtStart} laps`:null,entry.stintNumber!=null?`stint ${entry.stintNumber}`:null,quali.length?`qualifying times ${quali.join(', ')}`:null,entry.status].filter(Boolean).join('. ');
     html+=`<g class="variant-classification-row" data-entry-id="${esc(entry.id||'')}" data-row-index="${index}" data-row-x="${x}" data-row-y="${y}" aria-label="${esc(accessible)}"><title>${esc(accessible)}</title>`;
@@ -471,8 +473,8 @@ function pitwallTiming(ctx) {
     html+=label(position,x+(vertical?15:17),y+rowH*.66,vertical?9:11,{anchor:'middle',fill:accent,weight:850,width:vertical?14:18});
     html+=label(name,x+(vertical?30:34),textY,vertical?10.5:11.5,{fill:ink,width:nameWidth,weight:750});
     html+=label(gapText,x+w-7,y+(vertical?11:12),gapSize,{anchor:'end',fill:accent,width:gapWidth,weight:750});
-    if(detailLine)html+=label(detailLine,x+(vertical?30:34),secondY,vertical?7.2:8.2,{fill:'#abb8ad',width:vertical?w-70:w-86,weight:600});
-    if(entry.tyre){
+    if(detailLine)html+=label(detailLine,x+(vertical?30:34),secondY,compact?(vertical?6.4:7.2):(vertical?7.2:8.2),{fill:'#abb8ad',width:vertical?w-70:w-86,weight:600});
+    if(entry.tyre&&!compact){
       const compound=String(entry.tyre).toUpperCase(),tyreFill=/SOFT/.test(compound)?'#db4845':/MED/.test(compound)?'#e2c34e':/HARD/.test(compound)?'#e6e8e5':/INTER/.test(compound)?'#45a467':/WET/.test(compound)?'#398cc6':'#778479';
       const tyreInk=/HARD/.test(compound)||/MED/.test(compound)?'#172019':'#fff';
       html+=`<rect x="${x+w-(vertical?34:52)}" y="${y+rowH-11}" width="${vertical?29:46}" height="8" rx="2" fill="${tyreFill}"/>`;
