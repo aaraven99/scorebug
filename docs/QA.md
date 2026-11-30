@@ -84,6 +84,19 @@ Native `ErrorEvent` and `unhandledrejection` listeners run independently and per
 
 Generated screenshots are not automatically marked as manually reviewed. A reviewer should open the relevant sheets, inspect the failures and representative layouts, and record which images they inspected. Do not describe 45,360 automated layouts as 45,360 manual visual reviews.
 
+## Reference Atlas visual audit
+
+With the supplied Atlas PDF, `pdfimages`, ImageMagick, and the Chromium Playwright browser installed, generate per-style source crops, horizontal and vertical renderer screenshots, normalized overlays, difference images, and machine-readable SVG panel/text measurements:
+
+```sh
+node scripts/scorebug-visual-audit.mjs \
+  --reference-pdf /path/to/Scorebug_Reference_Atlas.pdf \
+  --repo "$PWD" \
+  --output test-results/scorebug-visual-audit
+```
+
+The audit maps each historical style to its reference league and uses a clearly labeled deterministic cricket fixture because cricket has no selectable league feed in the current catalog. It excludes Atlas #67 (F1 TV multiview is an interface, not a scorebug) and includes the separate Pitwall fan design without claiming a historical source. Reference crops are not treated as traced panel outlines: `panelMeasurements` and similarity ratings remain unset until a human isolates the scorebug artwork and reviews each comparison. Its raw image ratios and measured values describe the current renderer only; they are not historical accuracy claims.
+
 The first full matrix on the development machine took about one minute. UI runs take longer because actual interactions, animation exits and polling/visibility intervals are exercised. Use each report's elapsed time for that machine rather than treating the first timing as a performance guarantee.
 
 ## What remains separate

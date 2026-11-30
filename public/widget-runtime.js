@@ -17,7 +17,7 @@ const root = document.getElementById('widget-root');
 const toolbar = document.createElement('nav'); toolbar.className = 'widget-toolbar'; toolbar.setAttribute('aria-label', 'Scorebug controls');
 const refresh = document.createElement('button'); refresh.type = 'button'; refresh.title = 'Refresh now'; refresh.setAttribute('aria-label', 'Refresh now'); refresh.textContent = '↻'; refresh.className = 'widget-refresh-button';
 const settings = document.createElement('button'); settings.type = 'button'; settings.title = 'Settings'; settings.setAttribute('aria-label', 'Open scorebug settings'); settings.className = 'widget-settings-button';
-settings.innerHTML = '<span class="widget-settings-label">Settings</span><svg class="widget-settings-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10M6 2.5v3M10 6.5v3M7 10.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+settings.innerHTML = '<span class="widget-settings-label">Settings</span><svg class="widget-settings-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z" stroke="currentColor" stroke-width="1.6"/><path d="m19.1 13.9 1.4 1.1-1.7 3-1.7-.7a7.8 7.8 0 0 1-1.6.9l-.3 1.8h-3.4l-.3-1.8a7.8 7.8 0 0 1-1.6-.9l-1.7.7-1.7-3 1.4-1.1a7.2 7.2 0 0 1 0-1.8l-1.4-1.1 1.7-3 1.7.7a7.8 7.8 0 0 1 1.6-.9l.3-1.8h3.4l.3 1.8a7.8 7.8 0 0 1 1.6.9l1.7-.7 1.7 3-1.4 1.1a7.2 7.2 0 0 1 0 1.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const close = document.createElement('button'); close.type = 'button'; close.title = desktop ? 'Quit Scorebug' : 'Close window'; close.setAttribute('aria-label', close.title); close.textContent = '×';
 const detailsButton = document.createElement('button'); detailsButton.type = 'button'; detailsButton.title = 'Stats for the team with the ball'; detailsButton.setAttribute('aria-label', 'Show team stats'); detailsButton.className = 'widget-stats-button';
 detailsButton.innerHTML = '<span class="widget-stats-label">Stats</span><svg class="widget-stats-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12V8m5 4V3m5 9V6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -69,6 +69,7 @@ function fitBoard() {
   // Do not update scale or resize the window in response to a resize event.
   const width = fitScorebugWidth(boardDimensions, {availableWidth, availableHeight, maximumWidth});
   board.style.width = `${Math.max(0, width)}px`;
+  toolbar.style.width = `${Math.max(0, width)}px`;
 }
 
 function render() {

@@ -50,6 +50,32 @@ Both binaries report version **2.002**, an italic style flag, and an italic angl
 
 Small timeout labels use the system Arial/sans-serif stack to remain clear at desktop-widget sizes. The exact scorebug geometry, weight selection, and letter spacing are recreation choices, not verified original FOX font metrics.
 
+## Additional licensed faces for the Atlas families
+
+The Atlas shows several distinct typographic voices: early compact boxes, condensed banners, large pod numerals, modular columns, and fixed-width timing columns. These open-license fonts are now bundled locally so the app keeps the same font availability offline in the desktop build. They are visual approximations, not identified broadcaster fonts. The current family-to-font assignment is deliberately conservative and follows each style's renderer family; individual reference-specific weight, size, tracking, and baseline still require review against its source image.
+
+| Renderer family | Bundled face | Primary use | License and source |
+| --- | --- | --- | --- |
+| `corner`, `minimal` | Inter variable | clean score numerals and short labels | SIL OFL 1.1; [Google Fonts source](https://github.com/google/fonts/tree/main/ofl/inter) |
+| `banner`, `cricket` | Roboto Condensed variable | narrow lower thirds, innings bars and clocks | SIL OFL 1.1; [Google Fonts source](https://github.com/google/fonts/tree/main/ofl/robotocondensed) |
+| `pods` | Barlow Condensed | large compact scores and team labels | SIL OFL 1.1; [Google Fonts source](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) |
+| `columns`, `diamond` | Oswald variable | bold compact team columns and baseball treatments | SIL OFL 1.1; [Google Fonts source](https://github.com/google/fonts/tree/main/ofl/oswald) |
+| `timing`, `sets` | Roboto Mono variable | fixed-width gaps, positions, set scores and standings | SIL OFL 1.1; [Google Fonts source](https://github.com/google/fonts/tree/main/ofl/robotomono) |
+| `blades` | Tomorrow italic | the independently styled Blades scorebug | SIL OFL 1.1; [Google Fonts source](https://github.com/google/fonts/tree/main/ofl/tomorrow) |
+
+Every Atlas design inherits its face from the `family` field in `public/scorebug-styles.js`; the reference audit JSON records the exact style-to-family mapping. User-requested Pitwall is a Scorebug original using the timing face. Font-family mapping alone does not establish historical accuracy: original font identification and per-style metric tuning remain separately reviewable.
+
+The four additional local assets and their complete notices are:
+
+| Local asset | Variable weights | License notice |
+| --- | --- | --- |
+| `public/fonts/Inter-Variable-Latin.woff2` | 500–900 | `public/fonts/Inter-OFL.txt` |
+| `public/fonts/RobotoCondensed-Variable-Latin.woff2` | 500–900 | `public/fonts/RobotoCondensed-OFL.txt` |
+| `public/fonts/RobotoMono-Variable-Latin.woff2` | 500–700 | `public/fonts/RobotoMono-OFL.txt` |
+| `public/fonts/Oswald-Variable-Latin.woff2` | 500–700 | `public/fonts/Oswald-OFL.txt` |
+
+Do not infer similarity scores from the font names or family mapping. Each design needs its own reference-to-render screenshot review before a visual score is assigned.
+
 ## File integrity
 
 | File | Bytes | SHA-256 |

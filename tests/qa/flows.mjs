@@ -145,10 +145,14 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     });
     await check(`p${pass}:all-league-style-dropdowns`,async()=>{
       equal(await page.locator('#league-select option').count(),LEAGUES.length,'All supported leagues are selectable');
+      equal(await page.locator('#game-league-select option').count(),LEAGUES.length,'Choose game also has every supported league');
+      if(!await page.locator('#other-games').evaluate(node=>node.open))await page.locator('#other-games > summary').click();
+      await page.selectOption('#game-league-select','epl');await waitBoard(page,'#scorebug-preview svg.scorebug','epl');
+      await page.selectOption('#league-select','epl');
       await page.locator('#league-select-search').fill('Premier');await page.locator('#league-select-options [data-value="epl"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','epl');
       await appView(page,'styles');
       await page.locator('#style-select-search').fill('Blades');await page.locator('#style-select-options [data-value="nfl-blades"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','epl','nfl-blades');
-      equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'false');await page.locator('#style-browser-toggle').click();equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'true');await page.locator('#style-browser-toggle').click();
+      equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'false');await page.locator('#style-browser-toggle').click();equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'true');truth(await page.locator('#style-browser-close').isVisible(),'Browse styles opens a dedicated full-screen page');await page.locator('#style-browser-close').click();
       await appView(page,'watch');
       for(const league of LEAGUES){
         await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg.scorebug',league.id);
@@ -176,7 +180,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       truth(await page.locator('.style-card small').isHidden(),'Favorites-only cards show the name without the era');
       await page.locator('.style-card [data-style-action="favorite"]').click();await page.waitForFunction(()=>document.querySelectorAll('.style-card').length===0);
       equal((await prefs(page)).favoriteStyleIds,[]);truth(await page.evaluate(()=>document.activeElement?.id==='favorite-styles-only'),'Focus returns to a stable control after removing the only filtered card');
-      await page.locator('#favorite-styles-only').uncheck();await page.locator('#style-browser-toggle').click();
+      await page.locator('#favorite-styles-only').uncheck();await page.locator('#style-browser-close').click();
     });
     await check(`p${pass}:global-directory-search-and-favorites`,async()=>{
       await appView(page,'favorites');await page.locator('#favorite-editor-toggle').click();await page.locator('#favorite-search').fill('Chicago Bears');

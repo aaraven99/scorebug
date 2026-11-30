@@ -69,3 +69,20 @@
 @font-face{font-family:"Scorebug Condensed";src:url('/fonts/BarlowCondensed-Bold.ttf') format('truetype');font-style:normal;font-weight:700;font-display:swap}
 @font-face{font-family:"Scorebug Condensed";src:url('/fonts/BarlowCondensed-ExtraBold.ttf') format('truetype');font-style:normal;font-weight:800 900;font-display:swap}
 .scorebug--variant[data-style-variant="nba-pods"] .variant-score,.scorebug--variant[data-style-variant="large"] .variant-score,.scorebug--variant[data-style-variant="school"] .variant-score,.scorebug--variant[data-style-variant="college-dark"] .variant-score,.scorebug--variant[data-style-variant="cbb-center"] .variant-score,.scorebug--variant[data-style-variant="gridiron"] .variant-score,.scorebug--variant[data-style-variant="compact-pill"] .variant-score{font-family:"Scorebug Condensed",Arial,sans-serif;letter-spacing:0}
+@font-face{font-family:"Scorebug Inter";src:url('/fonts/Inter-Variable-Latin.woff2') format('woff2');font-style:normal;font-weight:500 900;font-display:swap}
+@font-face{font-family:"Scorebug Roboto Condensed";src:url('/fonts/RobotoCondensed-Variable-Latin.woff2') format('woff2');font-style:normal;font-weight:500 900;font-display:swap}
+@font-face{font-family:"Scorebug Roboto Mono";src:url('/fonts/RobotoMono-Variable-Latin.woff2') format('woff2');font-style:normal;font-weight:500 700;font-display:swap}
+@font-face{font-family:"Scorebug Oswald";src:url('/fonts/Oswald-Variable-Latin.woff2') format('woff2');font-style:normal;font-weight:500 700;font-display:swap}
+/* Each layout family now has its own typographic voice: broad clean panels,
+   condensed lower thirds, modular pods, and fixed-width timing displays. */
+.scorebug--family-corner text.variant-text{font-family:"Scorebug Inter",Arial,sans-serif}
+.scorebug--family-banner text.variant-text{font-family:"Scorebug Roboto Condensed",Arial,sans-serif;letter-spacing:.05px}
+.scorebug--family-pods text.variant-text{font-family:"Scorebug Condensed",Arial,sans-serif;letter-spacing:.05px}
+.scorebug--family-columns text.variant-text{font-family:"Scorebug Oswald",Arial,sans-serif;letter-spacing:.1px}
+.scorebug--family-blades text.variant-text{font-family:"Scorebug Tomorrow",Arial,sans-serif;font-style:italic}
+.scorebug--family-minimal text.variant-text{font-family:"Scorebug Inter",Arial,sans-serif;letter-spacing:-.15px}
+.scorebug--family-diamond text.variant-text{font-family:"Scorebug Oswald",Arial,sans-serif;letter-spacing:.1px}
+.scorebug--family-timing text.variant-text{font-family:"Scorebug Roboto Mono",monospace;letter-spacing:-.35px}
+.scorebug--family-sets text.variant-text{font-family:"Scorebug Roboto Mono",monospace;letter-spacing:-.35px}
+.scorebug--family-cricket text.variant-text{font-family:"Scorebug Roboto Condensed",Arial,sans-serif;letter-spacing:.15px}
+.scorebug--family-blades .variant-score{font-family:"Scorebug Tomorrow",Arial,sans-serif!important;font-style:italic!important}

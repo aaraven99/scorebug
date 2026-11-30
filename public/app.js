@@ -423,7 +423,7 @@ function renderPreferences(){
   $('scorebug-preview').style.width=`${(vertical?144:520)*scale}px`;$('preview-stage').dataset.orientation=vertical?'vertical':'horizontal';
   $('date-input').value=preferences.date?`${preferences.date.slice(0,4)}-${preferences.date.slice(4,6)}-${preferences.date.slice(6,8)}`:'';$('snap-checkbox').checked=preferences.snapEnabled!==false;$('lock-checkbox').checked=Boolean(preferences.locked);
   for(const button of $('anchor-grid').querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.anchor===preferences.anchor));
-  renderStyleFavorites();renderFavoriteLeagues();$('league-select').value=preferences.leagueId;$('style-select').value=getScorebugStyle(preferences.styleId)?.id||'nfl-blades';
+  renderStyleFavorites();renderFavoriteLeagues();$('league-select').value=preferences.leagueId;$('game-league-select').value=preferences.leagueId;$('style-select').value=getScorebugStyle(preferences.styleId)?.id||'nfl-blades';
   syncSearchableSelects();
   $('dark-mode-toggle').checked=Boolean(preferences.darkMode);document.body.dataset.theme=preferences.darkMode?'dark':'light';
   $('auto-favorite-teams-toggle').checked=preferences.autoFavoriteTeams!==false;
@@ -450,7 +450,7 @@ function addLeagueOptions(select){
     for(const item of group.leagues){const option=new Option(item.name,item.id);option.dataset.logo=leagueLogoPath(item.id);optgroup.append(option);}select.append(optgroup);
   }
 }
-addLeagueOptions($('league-select'));
+addLeagueOptions($('league-select'));addLeagueOptions($('game-league-select'));
 const appTabs=$('tab-watch').closest('[role="tablist"]');
 appTabs.addEventListener('click',event=>{const tab=event.target.closest('[data-app-view]');if(tab)setActiveView(tab.dataset.appView);});
 appTabs.addEventListener('keydown',event=>{
@@ -464,6 +464,7 @@ document.querySelectorAll('[data-settings-link]').forEach(link=>link.addEventLis
   requestAnimationFrame(()=>$(link.dataset.settingsLink==='downloads'?'desktop-banner':'help')?.scrollIntoView({block:'start'}));
 }));
 $('league-select').addEventListener('change',event=>changeSelection({leagueId:normalizeLeague(event.target.value),gameId:null,date:null}));
+$('game-league-select').addEventListener('change',event=>changeSelection({leagueId:normalizeLeague(event.target.value),gameId:null,date:null}));
 $('favorite-current-league').addEventListener('click',toggleFavoriteLeague);
 $('dark-mode-toggle').addEventListener('change',event=>updatePreferences({darkMode:event.target.checked}));
 $('auto-favorite-teams-toggle').addEventListener('change',event=>{autoFavoritePaused=false;autoFavoriteSelection=null;updatePreferences({autoFavoriteTeams:event.target.checked});});
@@ -473,7 +474,7 @@ $('favorite-current-style').addEventListener('click',()=>toggleStyleFavorite(get
 $('style-browser-toggle').addEventListener('click',()=>{
   const open=$('style-browser').hidden;
   $('style-browser').hidden=!open;$('style-browser-toggle').setAttribute('aria-expanded',String(open));
-  if(open)renderStyleGallery();
+  if(open){renderStyleGallery();$('style-browser-close').focus({preventScroll:true});}
 });
 $('style-browser-close').addEventListener('click',()=>closeStyleBrowser({restoreFocus:true}));
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('style-browser').hidden)closeStyleBrowser({restoreFocus:true});});

@@ -101,3 +101,12 @@
 @keyframes score-enter{0%{opacity:0;transform:translateX(-2.5%) scale(.985);filter:blur(4px);clip-path:polygon(0 0,0 0,0 100%,0 100%)}68%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translateX(0) scale(1);filter:blur(0);clip-path:var(--event-frame)}}
 @keyframes score-exit{from{opacity:var(--event-exit-opacity,1);transform:var(--event-exit-transform,translateX(0));clip-path:var(--event-exit-clip,var(--event-frame))}to{opacity:0;transform:translateX(5%);clip-path:polygon(100% 0,100% 0,100% 100%,100% 100%)}}
 @media(prefers-reduced-motion:reduce){.score-animation,.score-animation:before,.score-animation:after,.score-animation-content{animation:none!important;filter:none!important}.score-animation-player-photo{transition:none}}
+/* Keep the hover controls directly above the scorebug so the settings target
+   does not float at the opposite edge of a tall or compact widget window. */
+.widget-toolbar{position:relative;inset:auto;align-self:center;width:min(100%,900px);margin:0 0 4px;flex:0 0 25px;background:transparent;border:0;box-shadow:none;padding:0}
+.widget-page[data-orientation=vertical] .widget-toolbar{max-width:160px}
+.widget-page[data-desktop][data-content-alignment=top] .widget-board{order:1}
+.widget-page[data-desktop][data-content-alignment=top] .widget-toolbar{order:2}
+.widget-page[data-desktop][data-content-alignment=top] .widget-toolbar{top:auto;bottom:auto}
+.widget-settings-icon{display:none!important}
+.widget-page[data-desktop] .widget-settings-icon{display:block!important;width:16px;height:16px}

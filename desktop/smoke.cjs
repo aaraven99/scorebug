@@ -319,6 +319,7 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
             assert.ok(actual.y + layout.away.y >= area.y + 8 && actual.y + layout.away.y <= area.y + 16, 'Visible scoreboard is too far below the top edge');
             assert.ok(layout.toolbar.y >= layout.svg.bottom + 2, 'Below-board controls overlap the scoreboard or status badge');
             assert.ok(layout.toolbar.x >= 0 && layout.toolbar.right <= actual.width);
+            assert.ok(Math.abs(layout.toolbar.right - layout.svg.right) < 1, 'Settings toolbar should end at the visible scorebug edge');
             assert.ok(actual.y + layout.toolbar.bottom <= area.y + area.height);
             for (const side of ['home', 'away']) {
               const panel = teamPanelBounds(actual, 'horizontal', side, 'top');
