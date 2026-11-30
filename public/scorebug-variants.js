@@ -176,6 +176,7 @@ function diamond(s,x,y,size=10) {
 }
 function pods(ctx) {
   const {style,v,teams,options}=ctx,varn=style.variant;
+  if(varn==='eyebar')return eyebarPods(ctx);
   const gap=['eyebar','white','rugby'].includes(varn)?152:['circle','triangle','college','large','nba-pods'].includes(varn)?112:124;
   const middle=(600-gap)/2,w=middle-6;
   const shape=({circle:'round',triangle:'triangle',visor:'bevel',shield:'shield',curved:'curved','team-box':'round',gridiron:'slant',school:'bevel','compact-pill':'round','nba-pods':'bevel','nba-prime':'bevel','college-dark':'rect',large:'round'})[varn]||'rect';
@@ -200,6 +201,26 @@ function pods(ctx) {
     const width=Math.min(230,220);html+=`<path d="${rectPath(300-width/2,0,width,22,5)}" fill="${varn==='eyebar'?'#153444':'#441320'}"/>`+label(v.detail,300,16,13,{anchor:'middle',width:width-16});
   }
   if(!ctx.skipSupplemental)html+=supplemental(ctx.game,ctx,10,110,580);
+  return html;
+}
+// Atlas #16: the team panels flank a two-tier central status module. The
+// pictured yellow FLAG treatment is a transient event, so ordinary game data
+// uses the reported situation instead of displaying an invented penalty.
+function eyebarPods(ctx) {
+  const {teams,v,game}=ctx;
+  let html=teamGroup(teams.away,'away',{x:5,y:25,w:186,h:84},ctx,{name:false,logoWidth:62,scoreSize:53});
+  html+=teamGroup(teams.home,'home',{x:409,y:25,w:186,h:84},ctx,{name:false,logoWidth:62,scoreSize:53,reverse:true});
+  html+=`<path class="bug-situation-panel" d="${rectPath(195,25,210,84,2)}" fill="#101820"/>`;
+  if(v.banner)html+=label(v.banner,300,77,22,{anchor:'middle',width:194});
+  else {
+    html+=`<path d="${rectPath(195,25,210,38)}" fill="#263b48"/>`;
+    html+=label(v.detail||v.field||'—',300,51,17,{anchor:'middle',width:194});
+    html+=label(v.period,250,94,19,{anchor:'middle',width:74});
+    html+=`<path d="M292 70V103" stroke="#89949b" stroke-width="1"/>`;
+    html+=label(v.clock||'—',348,94,23,{anchor:'middle',weight:900,width:102,className:'variant-clock'});
+  }
+  if(ctx.options.interactive!==false)html+=target('comparison',195,25,210,84);
+  if(!ctx.skipSupplemental&&v.sport!=='football')html+=supplemental(game,ctx,10,126,580);
   return html;
 }
 function banner(ctx) {
