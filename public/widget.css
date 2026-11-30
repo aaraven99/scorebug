@@ -106,7 +106,7 @@
 .widget-toolbar{position:relative;inset:auto;align-self:center;width:min(100%,900px);margin:0 0 4px;flex:0 0 25px;background:transparent;border:0;box-shadow:none;padding:0}
 .widget-page[data-orientation=vertical] .widget-toolbar{max-width:160px}
 .widget-page[data-desktop][data-content-alignment=top] .widget-board{order:1}
-.widget-page[data-desktop][data-content-alignment=top] .widget-toolbar{order:2}
+.widget-page[data-desktop][data-content-alignment=top] .widget-toolbar{order:2;margin:4px 0 0}
 .widget-page[data-desktop][data-content-alignment=top] .widget-toolbar{top:auto;bottom:auto}
 .widget-settings-icon{display:none!important}
 .widget-page[data-desktop] .widget-settings-icon{display:block!important;width:16px;height:16px}
