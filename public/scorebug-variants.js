@@ -404,6 +404,7 @@ function verticalSets(ctx) {
 }
 function vertical(ctx) {
   if(ctx.style.family==='sets')return verticalSets(ctx);
+  if(ctx.style.variant==='eyebar')return verticalEyebar(ctx);
   const {style,teams,helpers,v}=ctx;
   const shape=style.family==='blades'?'slant':['pods','diamond'].includes(style.family)?(['circle','triangle','curved'].includes(style.variant)?'round':style.variant==='shield'?'shield':'bevel'):style.family==='minimal'?'rect':'rect';
   const compact=['corner','banner','sets'].includes(style.family);
@@ -445,6 +446,35 @@ function vertical(ctx) {
     const bottom=bottomY+Math.min(20,infoH*.25);
     html+=diamond(v.s,132,bottom,6);
   }
+  return html;
+}
+// A compact vertical adaptation retains Eyebar's paired team fields and the
+// separate situation strip above the period/clock row.
+function verticalEyebar(ctx) {
+  const {teams,v,helpers,game,options}=ctx;
+  let html='';
+  for(const [index,side] of ['away','home'].entries()) {
+    const team=teams[side],y=4+index*82,paint=paletteFor(ctx.style,team,side,helpers);
+    const score=scoreValue(team,v.sport);
+    html+=`<g class="bug-team bug-team--${side}" data-team-side="${side}" data-team-id="${esc(team.id||'')}" data-team-fill="${paint.fill}" data-team-border="${paint.border}" data-team-ink="${paint.ink}"><path class="bug-team-panel" d="${rectPath(4,y,152,78,2)}" fill="${paint.fill}" stroke="${paint.border}"/>`;
+    html+=helpers.logoImage(team,42,y+35,62,50)||label(team.abbreviation||'—',42,y+41,20,{anchor:'middle',fill:paint.ink,width:62});
+    html+=label(score,119,y+50,score.length>3?27:score.length===3?34:42,{anchor:'middle',fill:paint.ink,weight:900,width:62,className:'variant-score'});
+    html+=marker(game,team,79,y+32,12,helpers);
+    html+=timeoutRail(team,83,y+70,62,options,game,paint);
+    if(options.interactive!==false)html+=target(side,8,y+4,68,62,team.name);
+    html+='</g>';
+  }
+  html+=`<path class="bug-situation-panel" d="${rectPath(4,168,152,118,2)}" fill="#101820"/>`;
+  if(v.banner)html+=label(v.banner,80,234,16,{anchor:'middle',width:138});
+  else {
+    html+=`<path d="${rectPath(4,168,152,43)}" fill="#263b48"/>`;
+    html+=label(v.detail||v.field||'—',80,195,14,{anchor:'middle',width:138});
+    html+=label(v.period,42,252,14,{anchor:'middle',width:65});
+    html+=`<path d="M79 224V267" stroke="#89949b" stroke-width="1"/>`;
+    html+=label(v.clock||'—',117,252,18,{anchor:'middle',weight:900,width:70,className:'variant-clock'});
+    if(v.sport==='baseball')html+=diamond(v.s,80,273,6);
+  }
+  if(options.interactive!==false)html+=target('comparison',4,168,152,118);
   return html;
 }
 function pitwallTiming(ctx) {
