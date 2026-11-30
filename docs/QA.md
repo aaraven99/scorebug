@@ -95,7 +95,7 @@ node scripts/scorebug-visual-audit.mjs \
   --output test-results/scorebug-visual-audit
 ```
 
-The audit maps each historical style to its reference league and uses a clearly labeled deterministic cricket fixture because cricket has no selectable league feed in the current catalog. It excludes Atlas #67 (F1 TV multiview is an interface, not a scorebug) and includes the separate Pitwall fan design without claiming a historical source. Reference crops are not treated as traced panel outlines: `panelMeasurements` and similarity ratings remain unset until a human isolates the scorebug artwork and reviews each comparison. Its raw image ratios and measured values describe the current renderer only; they are not historical accuracy claims.
+The audit maps each historical style to its reference league and uses a clearly labeled deterministic cricket fixture because cricket has no selectable league feed in the current catalog. It excludes Atlas #67 (F1 TV multiview is an interface, not a scorebug) and includes the separate Pitwall fan design without claiming a historical source. Reviewed crop estimates are stored in `docs/atlas-measurements.json`, including their uncertainty. Only entries in that file get artwork-cropped comparisons; other comparisons still contain footage. Current SVG panel measurements are not historical accuracy claims, and the script does not produce before screenshots or similarity scores.
 
 The first full matrix on the development machine took about one minute. UI runs take longer because actual interactions, animation exits and polling/visibility intervals are exercised. Use each report's elapsed time for that machine rather than treating the first timing as a performance guarantee.
 

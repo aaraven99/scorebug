@@ -1,0 +1,13 @@
+{
+  "nfl-cbs-eyebar": {
+    "referenceNumber": 16,
+    "imageSize": [784, 126],
+    "bounds": [8, 6, 770, 112],
+    "panels": {
+      "away": [0, 0, 0.321, 1],
+      "center": [0.321, 0, 0.359, 1],
+      "home": [0.680, 0, 0.320, 1]
+    },
+    "confidence": "Estimated visually from the PDF raster; soft shadows and broadcast motion make the outer edges uncertain by several pixels. The yellow top row depicts a flag, a transient game state."
+  }
+}

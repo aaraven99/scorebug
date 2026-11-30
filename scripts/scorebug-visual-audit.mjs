@@ -14,6 +14,7 @@ const {createScorebugServer}=await import(pathToFileURL(join(repo,'server.mjs'))
 const {SCOREBUG_STYLES}=await import(pathToFileURL(join(repo,'public/scorebug-styles.js')));
 const {LEAGUES}=await import(pathToFileURL(join(repo,'public/sports.js')));
 const {fixtureForLeague,loadAuditedDirectories}=await import(pathToFileURL(join(repo,'tests/qa/fixtures.mjs')));
+const referenceMeasurements=JSON.parse(await readFile(new URL('../docs/atlas-measurements.json',import.meta.url),'utf8'));
 function referenceLeague(style){
   const id=style.id;
   if(id.startsWith('nfl-'))return 'nfl';
@@ -93,22 +94,34 @@ try{
       const [width,height]=execFileSync('identify',['-format','%w %h',ref],{encoding:'utf8'}).split(/\s+/).map(Number);
       const box=renders[0].viewBox,aspectRatio=width/height,currentAspectRatio=box[2]/box[3];
       const referencePanel=join(directory,'reference-normalized.png'),currentPanel=join(directory,'after-normalized.png');
-      execFileSync('convert',[ref,'-thumbnail','900x400','-background','#101512','-gravity','center','-extent','900x400',referencePanel]);
-      execFileSync('convert',[join(directory,'after.png'),'-thumbnail','900x400','-background','#101512','-gravity','center','-extent','900x400',currentPanel]);
+      const measured=referenceMeasurements[style.id];
+      if(measured && (measured.referenceNumber!==style.referenceNumber || measured.imageSize[0]!==width || measured.imageSize[1]!==height))throw new Error(`Reference dimensions do not match recorded measurement for ${style.id}`);
+      const referenceSource=measured?join(directory,'reference-crop.png'):ref;
+      if(measured){const [x,y,w,h]=measured.bounds;execFileSync('convert',[ref,'-crop',`${w}x${h}+${x}+${y}`,'+repage',referenceSource]);}
+      const panels=renders[0].measuredGeometry.panels.map(panel=>panel.normalizedBounds).filter(box=>box.width>0&&box.height>0);
+      let currentSource=join(directory,'after.png');
+      if(measured&&panels.length){
+        const [sw,sh]=execFileSync('identify',['-format','%w %h',currentSource],{encoding:'utf8'}).split(/\s+/).map(Number);
+        const left=Math.max(0,Math.floor(Math.min(...panels.map(b=>b.x))*sw)),top=Math.max(0,Math.floor(Math.min(...panels.map(b=>b.y))*sh));
+        const right=Math.min(sw,Math.ceil(Math.max(...panels.map(b=>b.x+b.width))*sw)),bottom=Math.min(sh,Math.ceil(Math.max(...panels.map(b=>b.y+b.height))*sh));
+        const crop=join(directory,'after-artwork.png');execFileSync('convert',[currentSource,'-crop',`${right-left}x${bottom-top}+${left}+${top}`,'+repage',crop]);currentSource=crop;
+      }
+      execFileSync('convert',[referenceSource,'-thumbnail','900x400','-background','#101512','-gravity','center','-extent','900x400',referencePanel]);
+      execFileSync('convert',[currentSource,'-thumbnail','900x400','-background','#101512','-gravity','center','-extent','900x400',currentPanel]);
       execFileSync('convert',[referencePanel,currentPanel,'+append',join(directory,'side-by-side.png')]);
       execFileSync('composite',['-blend','50x50',referencePanel,currentPanel,join(directory,'overlay.png')]);
       execFileSync('composite',['-compose','difference',referencePanel,currentPanel,join(directory,'difference.png')]);
-      reference={referenceNumber:style.referenceNumber,page:style.referencePage,sourceImage:basename(ref),pixels:{width,height},aspectRatio:Number(aspectRatio.toFixed(4)),artworkBounds:'The PDF provides an image crop; the exact scorebug boundary within that crop has not been manually traced.',panelMeasurements:null};
+      reference={referenceNumber:style.referenceNumber,page:style.referencePage,sourceImage:basename(ref),pixels:{width,height},aspectRatio:Number(aspectRatio.toFixed(4)),artworkBounds:measured?.bounds||null,panelMeasurements:measured?.panels||null,confidence:measured?.confidence||'Artwork bounds have not been traced.',comparison:measured?'Artwork crops aligned by their bounding boxes; differing game content remains in both images.':'Full source image; footage remains and comparison is not geometrically aligned.'};
       await rm(referencePanel);await rm(currentPanel);
     }
     const record={styleId:style.id,name:style.name,sport:style.sport,referenceLeagueId:style.sport==='cricket'?null:league.id,fixtureType:style.sport==='cricket'?'deterministic cricket sample':'league-scoped QA fixture',era:style.era,networkReference:style.network,renderer:{family:style.family,variant:style.variant,fontFamily:style.family==='blades'?'Scorebug Tomorrow':({corner:'Scorebug Inter',banner:'Scorebug Roboto Condensed',pods:'Scorebug Condensed',columns:'Scorebug Oswald',minimal:'Scorebug Inter',diamond:'Scorebug Oswald',timing:'Scorebug Roboto Mono',sets:'Scorebug Roboto Mono',cricket:'Scorebug Roboto Condensed'}[style.family]||'fallback')},reference,renders,similarity:{before:null,after:null,status:'Pending manual comparison; scores are intentionally unassigned.'},artifactDirectory:`styles/${style.id}`};
     await writeFile(join(directory,'measurements.json'),JSON.stringify(record,null,2));records.push(record);
   }
   const referenceStyles=records.filter(item=>item.reference),unreferenced=records.filter(item=>!item.reference);
-  const report={referenceDocument:basename(pdf),referenceCount:referenceStyles.length,unreferencedFanDesigns:unreferenced.map(item=>item.styleId),f1TVReferenceNumber:67,counts:{referenceStyles:referenceStyles.length,currentStyles:records.length,verticalRenders:records.length,horizontalRenders:records.length,manualReviews:0},comparisonMethod:'Original image crops and browser screenshots are uniformly scaled into equal canvases; overlays and difference images are diagnostics only. Different broadcast scores and footage prevent a defensible automated similarity score.',styles:records};
+  const report={referenceDocument:basename(pdf),referenceCount:referenceStyles.length,unreferencedFanDesigns:unreferenced.map(item=>item.styleId),f1TVReferenceNumber:67,counts:{referenceStyles:referenceStyles.length,currentStyles:records.length,verticalRenders:records.length,horizontalRenders:records.length,manualReviews:0},comparisonMethod:'Measured references use separately cropped artwork bounds. Unmeasured comparisons retain footage and are not aligned. Different broadcast scores and footage prevent a defensible automated similarity score.',styles:records};
   await writeFile(join(out,'audit.json'),JSON.stringify(report,null,2));
   const rows=records.map(item=>`| ${item.styleId} | ${item.reference?`p. ${item.reference.page} · #${item.reference.referenceNumber}`:'Fan original'} | ${item.renderer.family} · ${item.renderer.variant} | ${item.reference?item.reference.aspectRatio:'—'} | ${item.similarity.status} |`).join('\n');
-  await writeFile(join(out,'audit.md'),`# Scorebug visual audit\n\nSource: ${basename(pdf)}. ${referenceStyles.length} Atlas scorebug references are compared with ${records.length} selectable styles. Atlas reference 67 is F1 TV Multiview and is intentionally excluded as an interface, not a scorebug. The user-requested Pitwall fan style has no historical image reference.\n\nEmbedded image aspect ratios are raw crop measurements. They are not claimed as the scorebug silhouette where footage/background remains in the crop. Every pair has before/after screenshots, an overlay, and a difference image; manual panel tracing and similarity ratings remain pending.\n\n| Style | Reference | Renderer | Raw crop ratio | Visual review |\n|---|---|---|---:|---|\n${rows}\n`);
+  await writeFile(join(out,'audit.md'),`# Scorebug visual audit\n\nSource: ${basename(pdf)}. ${referenceStyles.length} Atlas scorebug references are compared with ${records.length} selectable styles. Atlas reference 67 is F1 TV Multiview and is intentionally excluded as an interface, not a scorebug. The user-requested Pitwall fan style has no historical image reference.\n\nEmbedded image aspect ratios are raw image measurements. Only references with recorded artwork bounds have cropped and aligned comparisons; all others still include footage. The after images show the checkout specified with --repo. No before images are generated by this command. Similarity ratings remain pending.\n\n| Style | Reference | Renderer | Raw crop ratio | Visual review |\n|---|---|---|---:|---|\n${rows}\n`);
   await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));
   console.log(`Generated ${records.length} style records, ${referenceStyles.length} Atlas comparisons, and ${records.length*2} browser renders in ${out}. Similarity scores remain blank until reviewed.`);
 }finally{await rm(temp,{recursive:true,force:true});}
