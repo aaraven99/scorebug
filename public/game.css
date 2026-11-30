@@ -17,7 +17,7 @@
 .sticky-scorebar[hidden]{display:none}
 #sticky-scorebug{width:min(420px,100%)}
 #sticky-scorebug .scorebug{width:100%;height:auto;max-height:66px}
-.game-page .score-animation-host .score-animation{position:fixed;z-index:35;inset:0;width:100vw;height:100vh;top:0;left:0;right:0;bottom:0;--event-frame:inset(0);clip-path:inset(0)}
+.game-page .score-animation-host .score-animation{position:fixed;z-index:35;top:12px;left:50%;right:auto;bottom:auto;width:min(720px,calc(100vw - 24px));height:96px;margin-left:max(-360px,calc((24px - 100vw)/2));--event-frame:inset(0);clip-path:inset(0)}
 .comparison-table .team-stat{background:var(--team-fill);color:var(--team-ink);border-bottom:2px solid color-mix(in srgb,var(--team-ink) 24%,var(--team-fill));}
 .comparison-table thead .team-stat{border-top:3px solid var(--team-ink);}
 .comparison-table .team-stat .team-label{color:var(--team-ink)}
@@ -38,7 +38,7 @@ body[data-fullscreen=true] .quarter-section{max-width:820px;width:100%;margin:0 
 body[data-fullscreen=true] .sticky-scorebar{display:none}
 body[data-fullscreen=true] .comparison-scroll,body[data-fullscreen=true] .play-scroll{height:min(52vh,680px)}
 @media(max-width:700px){body[data-fullscreen=true] .center-scorebug{min-height:112px}body[data-fullscreen=true] .game-hero{gap:12px}}
-body.game-page .score-animation-host[data-animation-orientation] .score-animation{position:fixed!important;z-index:35!important;inset:0!important;width:100vw!important;height:100vh!important;--event-frame:inset(0)!important;clip-path:inset(0)!important}
+body.game-page .score-animation-host[data-animation-orientation] .score-animation{position:fixed!important;z-index:35!important;top:12px!important;left:50%!important;right:auto!important;bottom:auto!important;width:min(720px,calc(100vw - 24px))!important;height:96px!important;margin-left:max(-360px,calc((24px - 100vw)/2))!important;--event-frame:inset(0)!important;clip-path:inset(0)!important}
 .game-page .searchable-select{position:relative;box-sizing:border-box;min-width:0;width:360px;max-width:260px;flex:0 1 auto;font-size:12px}
 .game-page .searchable-select-source{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .game-page .searchable-input{box-sizing:border-box;width:100%;height:36px;min-width:0;padding:7px 30px 7px 10px;border:1px solid #465348;border-radius:4px;background:#171e19;color:#e8eee6;font:inherit}
@@ -50,3 +50,17 @@ body.game-page .score-animation-host[data-animation-orientation] .score-animatio
 .game-page .searchable-option small{color:#aab8ac;font-size:10px}
 .game-page .searchable-empty{margin:0;padding:8px;color:#aab8ac;font-size:11px}
 @media(max-width:700px){.game-page .searchable-select{width:100%;max-width:none;grid-column:1/-1}}
+.game-page .mini-field{max-height:220px;overflow:visible;filter:drop-shadow(0 5px 13px #0005)}
+.game-page .mini-field .field-turf-base{fill:#245137;stroke:#d6e4cd;stroke-opacity:.72;stroke-width:2}
+.game-page .mini-field .field-boundary{fill:none;stroke:#ecf0e7;stroke-opacity:.88;stroke-width:3}
+.game-page .mini-field .yard-line path{stroke:#e7eee1;stroke-opacity:.68;stroke-width:2}
+.game-page .mini-field .yard-line--midfield path{stroke-opacity:.95;stroke-width:4}
+.game-page .mini-field .yard-line text{fill:#f4f5eb;font:700 19px/1 Arial,sans-serif;opacity:.82}
+.game-page .mini-field .yard-hash{fill:none;stroke:#e7eee1;stroke-opacity:.56;stroke-width:2}
+.game-page .mini-field .endzone-label{fill:var(--endzone-ink);font:800 19px/1 Arial,sans-serif;letter-spacing:1px}
+.game-page .mini-field .midfield-mark{fill:none;stroke:#edf2e8;stroke-opacity:.42;stroke-width:3}
+.game-page .mini-field .midfield-logo{mix-blend-mode:screen}
+.game-page .mini-field .first-down-line{fill:none;stroke:#f3c84c;stroke-width:5;filter:drop-shadow(0 0 3px #0009)}
+.game-page .mini-field .ball-line{fill:none;stroke:#71cbf5;stroke-width:5;filter:drop-shadow(0 0 3px #0009)}
+.game-page .mini-field .ball-marker{fill:#fffef5;stroke:#182a1f;stroke-width:3}
+.game-page .mini-field .ball-stitch{fill:none;stroke:#263d2b;stroke-linecap:round;stroke-width:2}
