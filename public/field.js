@@ -1,4 +1,7 @@
-const escape = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+import { localTeamLogo } from './team-assets.js';
+import { teamPalette } from './scorebug.js';
+
+const escape = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const aliases = { WAS: 'WSH', JAC: 'JAX', LA: 'LAR' };
 const abbreviation = (value) => aliases[String(value).toUpperCase()] || String(value).toUpperCase();
 
@@ -37,6 +40,18 @@ export function gameSurfaceColor(game, { stale = false } = {}) {
   return `#${channels.map(channel => Math.round(channel * scale).toString(16).padStart(2, '0')).join('')}`;
 }
 
+function endZone(team, side, x) {
+  const paint = teamPalette(team || {}, side);
+  const logo = localTeamLogo(team);
+  const center = x + 45;
+  const art = logo
+    ? `<image href="${escape(logo)}" x="${center - 34}" y="102" width="68" height="68" preserveAspectRatio="xMidYMid meet" opacity=".98" filter="url(#field-logo-shadow)"/>`
+    : '';
+  const name = escape(team?.abbreviation || '—');
+  return `<g class="field-endzone" data-team="${name}" style="--endzone-color:${paint.fill};--endzone-ink:${paint.ink}"><rect x="${x}" y="1" width="90" height="318" fill="${paint.fill}"/><path d="M${x + 3} 4h84v312h-84z" fill="none" stroke="#ffffff" stroke-opacity=".52" stroke-width="2"/>${art}<text class="endzone-label" x="${center}" y="191" text-anchor="middle">${name}</text></g>`;
+}
+
+/** Crisp, scalable 100-yard field with possession and first-down markers. */
 export function renderField(game, options) {
   const situation = fieldSituation(game);
   if (!situation) {
@@ -46,11 +61,22 @@ export function renderField(game, options) {
     return `<div class="field-unavailable"><span>${label}</span><p>${message}</p></div>`;
   }
   const { offense, defense, progress, firstDown, label } = situation;
-  const x = (yards) => 33 + 3.3 * yards;
-  const lines = Array.from({ length: 9 }, (_, index) => {
-    const yards = (index + 1) * 10;
-    return `<path d="M${x(yards)} 12V88" stroke="#d6e4cd" stroke-opacity=".25" stroke-width=".7"/><text x="${x(yards)}" y="25" text-anchor="middle">${yards <= 50 ? yards : 100 - yards}</text><text x="${x(yards)}" y="80" text-anchor="middle">${yards <= 50 ? yards : 100 - yards}</text>`;
+  const x = (yards) => 90 + 10.2 * yards;
+  const yardLines = Array.from({ length: 9 }, (_, index) => {
+    const yards = (index + 1) * 10, lineX = x(yards), yard = yards <= 50 ? yards : 100 - yards;
+    const major = yards === 50;
+    return `<g class="yard-line${major ? ' yard-line--midfield' : ''}"><path d="M${lineX} 22V298"/><text x="${lineX}" y="52" text-anchor="middle">${yard}</text><text x="${lineX}" y="282" text-anchor="middle">${yard}</text></g>`;
   }).join('');
-  const hashes = Array.from({ length: 19 }, (_, index) => { const point = x((index + 1) * 5); return `<path d="M${point} 39v4m0 14v4" stroke="#e0e8d7" stroke-opacity=".4" stroke-width=".8"/>`; }).join('');
-  return `<svg class="mini-field" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 100" role="img" aria-label="${escape(`${offense.abbreviation} ball at ${label}; schematic shows offense moving right`)}"><rect x="1" y="1" width="394" height="98" rx="5" fill="${gameSurfaceColor(game, options)}"/><path d="M33 1V99M363 1V99" stroke="#d6e4cd" stroke-opacity=".5"/><text class="endzone" transform="translate(20 51) rotate(-90)" text-anchor="middle">${escape(offense.abbreviation)}</text><text class="endzone" transform="translate(378 51) rotate(90)" text-anchor="middle">${escape(defense.abbreviation)}</text>${lines}${hashes}${firstDown !== null && firstDown !== progress ? `<path d="M${x(firstDown)} 7V93" stroke="#eac15b" stroke-width="2"/>` : ''}<path d="M${x(progress)} 7V93" stroke="#7ec4ec" stroke-width="2.3"/><circle cx="${x(progress)}" cy="50" r="7" fill="#f3eee0"/><path d="M${x(progress) - 3} 50h6m-2-2v4" stroke="#263d2b" stroke-width="1"/></svg>`;
+  const hashes = Array.from({ length: 19 }, (_, index) => {
+    const point = x((index + 1) * 5);
+    return `<path class="yard-hash" d="M${point} 115v12m0 56v12"/>`;
+  }).join('');
+  const progressX = x(progress), firstDownX = firstDown === null ? null : x(firstDown);
+  const homeLogo = localTeamLogo(game.home);
+  const midfieldLogo = homeLogo
+    ? `<circle class="midfield-mark" cx="600" cy="160" r="76"/><image class="midfield-logo" href="${escape(homeLogo)}" x="548" y="108" width="104" height="104" preserveAspectRatio="xMidYMid meet" opacity=".3" filter="url(#field-logo-shadow)"/>`
+    : '';
+  const offenseSide = offense === game.away ? 'away' : 'home';
+  const defenseSide = offenseSide === 'away' ? 'home' : 'away';
+  return `<svg class="mini-field" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="${escape(`${offense.abbreviation} ball at ${label}; schematic shows offense moving right`)}" preserveAspectRatio="xMidYMid meet"><defs><filter id="field-logo-shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.5" result="blur"/><feFlood flood-color="#000" flood-opacity=".85"/><feComposite in2="blur" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="field-turf" width="204" height="276" patternUnits="userSpaceOnUse"><rect width="102" height="276" fill="#ffffff" opacity=".035"/></pattern></defs><rect class="field-turf-base" style="fill:${gameSurfaceColor(game, options)}" x="1" y="1" width="1198" height="318" rx="8"/><rect x="90" y="22" width="1020" height="276" fill="url(#field-turf)"/>${endZone(offense, offenseSide, 1)}${endZone(defense, defenseSide, 1109)}<path class="field-boundary" d="M90 22V298M1110 22V298"/>${yardLines}${hashes}${midfieldLogo}${firstDownX !== null && firstDown !== progress ? `<path class="first-down-line" d="M${firstDownX} 20V300"/>` : ''}<path class="ball-line" d="M${progressX} 20V300"/><circle class="ball-marker" cx="${progressX}" cy="160" r="13"/><path class="ball-stitch" d="M${progressX - 5} 160h10m-3-4v8"/></svg>`;
 }

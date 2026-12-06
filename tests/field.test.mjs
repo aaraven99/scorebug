@@ -58,7 +58,7 @@ test('goal to go ends at the goal line, and missing distance does not invent a f
   for (const downDistance of [null, undefined, '', 'Pending next down']) {
     const input = game({ downDistance });
     assert.equal(fieldSituation(input).firstDown, null);
-    assert.doesNotMatch(renderField(input), /stroke="#eac15b"/);
+    assert.doesNotMatch(renderField(input), /class="first-down-line"/);
   }
 });
 
@@ -101,8 +101,12 @@ test('field rendering labels the diagram as a schematic and escapes team labels 
   const normal = renderField(game());
   assert.match(normal, /role="img"/);
   assert.match(normal, /aria-label="CHI ball at CHI 25; schematic shows offense moving right"/);
-  assert.match(normal, /<circle[^>]*cx="115\.5"/);
-  assert.match(normal, /stroke="#eac15b"/);
+  assert.match(normal, /<circle class="ball-marker" cx="345"/);
+  assert.match(normal, /class="first-down-line"/);
+  assert.match(normal, /viewBox="0 0 1200 320"/);
+  assert.match(normal, /<image href="\/logos\/chi\.png"[^>]*width="68"/);
+  assert.match(normal, /<image class="midfield-logo" href="\/logos\/det\.png"/);
+  assert.match(normal, /--endzone-color:#/);
 
   const html = renderField(game({
     fieldPosition: '50',
@@ -121,7 +125,7 @@ test('the Game Center field follows confirmed possession and uses the home color
   input.home.color = '#ff8000';
   input.possessionTeamId = input.away.id;
   assert.equal(gameSurfaceColor(input), '#004d5e');
-  assert.match(renderField(input), /fill="#004d5e"/);
+  assert.match(renderField(input), /style="fill:#004d5e"/);
   assert.equal(gameSurfaceColor(input, { stale: true }), '#804000');
   assert.equal(gameSurfaceColor({ ...input, phase: 'halftime' }), '#804000');
   assert.equal(gameSurfaceColor({ ...input, possessionTeamId: null }), '#804000');

@@ -27,6 +27,16 @@ test('the catalogue covers every score/timing reference and excludes the TV mult
  assert.equal(pitwall.name,'Pitwall');assert.equal(pitwall.era,'2026');assert.equal(pitwall.referenceNumber,null);
 });
 
+test('CFB Dark Pods keeps the solid charcoal field behind each full team row without a stripe crossing its caption',()=>{
+ const cfb={...referenceGame,leagueId:'cfb',sport:'football',state:'in',phase:'live'};
+ const svg=renderScorebug(cfb,{styleId:'cfb-espn-2025'});
+ assert.match(svg,/data-style-variant="college-dark"/);
+ assert.equal((svg.match(/class="bug-team-panel"[^>]*fill="#14181e"/g)||[]).length,2);
+ assert.equal((svg.match(/class="variant-text variant-team-abbreviation"/g)||[]).length,2);
+ assert.doesNotMatch(svg,/stroke-width="7"/);
+ assert.equal((svg.match(/stroke-width="4"/g)||[]).length,2,'keep one clean team-color pinline along each panel top');
+});
+
 test('every reference works in normal and side layouts with the selected sport and exact game context',()=>{
  for(const style of SCOREBUG_STYLES)for(const orientation of ['horizontal','vertical']){
   const svg=renderScorebug(nba,{styleId:style.id,orientation,idPrefix:'test'});

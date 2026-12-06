@@ -152,10 +152,14 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     });
     await check(`p${pass}:all-league-style-dropdowns`,async()=>{
       equal(await page.locator('#league-select option').count(),LEAGUES.length,'All supported leagues are selectable');
+      equal(await page.locator('#game-league-select option').count(),LEAGUES.length,'Choose game also has every supported league');
+      if(!await page.locator('#other-games').evaluate(node=>node.open))await page.locator('#other-games > summary').click();
+      await page.selectOption('#game-league-select','nba');await waitBoard(page,'#scorebug-preview svg.scorebug','nba');
+      await page.selectOption('#league-select','nba');
       await page.locator('#league-select-search').fill('NBA');await page.locator('#league-select-options [data-value="nba"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','nba');
       await appView(page,'styles');
       await page.locator('#style-select-search').fill('Blades');await page.locator('#style-select-options [data-value="nfl-blades"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');
-      equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'false');await page.locator('#style-browser-toggle').click();equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'true');await page.locator('#style-browser-toggle').click();
+      equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'false');await page.locator('#style-browser-toggle').click();equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'true');truth(await page.locator('#style-browser-close').isVisible(),'Browse styles opens a dedicated full-screen page');await page.locator('#style-browser-close').click();
       await appView(page,'watch');
       for(const league of LEAGUES){
         await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg.scorebug',league.id);
@@ -183,7 +187,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       truth(await page.locator('.style-card small').isHidden(),'Favorites-only cards show the name without the era');
       await page.locator('.style-card [data-style-action="favorite"]').click();await page.waitForFunction(()=>document.querySelectorAll('.style-card').length===0);
       equal((await prefs(page)).favoriteStyleIds,[]);truth(await page.evaluate(()=>document.activeElement?.id==='favorite-styles-only'),'Focus returns to a stable control after removing the only filtered card');
-      await page.locator('#favorite-styles-only').uncheck();await page.locator('#style-browser-toggle').click();
+      await page.locator('#favorite-styles-only').uncheck();await page.locator('#style-browser-close').click();
     });
     await check(`p${pass}:global-directory-search-and-favorites`,async()=>{
       await appView(page,'favorites');await page.locator('#favorite-editor-toggle').click();await page.locator('#favorite-search').fill('Chicago Bears');
@@ -257,17 +261,31 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await page.selectOption('#league-select','nfl');await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');
       await popup.reload();await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');equal(await popup.locator('svg.scorebug').getAttribute('data-orientation'),'vertical');
       const centerPromise=context.waitForEvent('page');await page.locator('#game-center-button').click();const center=await centerPromise;await center.waitForLoadState('domcontentloaded');await waitBoard(center,'#center-scorebug svg','nfl');
-      const field=()=>center.locator('.mini-field rect').getAttribute('fill');
+      const field=()=>center.locator('.mini-field .field-turf-base').evaluate(node=>node.style.fill);
       await center.locator('.mini-field').waitFor();
       const awayColor=await field();
       net.modes.nfl='home-possession';await center.locator('#center-refresh').click();
-      await center.waitForFunction(color=>document.querySelector('.mini-field rect')?.getAttribute('fill')!==color,awayColor);
+      await center.waitForFunction(color=>document.querySelector('.mini-field .field-turf-base')?.style.fill!==color,awayColor);
       const homeColor=await field();truth(homeColor && awayColor!==homeColor);
       net.modes.nfl='no-possession';await center.locator('#center-refresh').click();
       await center.locator('.field-unavailable').waitFor();
       equal(await center.locator('#center-field').evaluate(node=>getComputedStyle(node).getPropertyValue('--team-surface').trim()),homeColor);
       net.modes.nfl='ok';
       await center.selectOption('#center-league-select','nba');await waitBoard(center,'#center-scorebug svg','nba');await center.waitForFunction(()=>document.querySelector('#center-comparison').textContent.includes('Three-point percentage'));truth(!(await center.locator('#center-comparison').innerText()).includes('Total yards'),'Basketball details must not contain football yardage');
+      await center.selectOption('#center-league-select','nfl');await waitBoard(center,'#center-scorebug svg','nfl');
+      await center.waitForSelector('#center-field .mini-field');
+      const field=await center.locator('#center-field .mini-field').evaluate(node=>({viewBox:node.getAttribute('viewBox'),width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,logos:[...node.querySelectorAll('image')].map(image=>image.getAttribute('href'))}));
+      equal(field.viewBox,'0 0 1200 320','Game Center uses the high-resolution, scalable field drawing');truth(field.width>300&&field.height>70,'The detailed field remains readable at desktop size');equal(field.logos.length,3,'The field includes both end-zone marks and a home-team midfield mark');truth(field.logos.every(path=>path.startsWith('/logos/')),'NFL field logos use bundled, high-quality team artwork');
+      if(pass===1)await screenshot(center,'game-center-field-detail');
+      const animation=await center.locator('#center-scorebug .score-animation').evaluate(node=>{
+        document.body.dataset.fullscreen='true';node.hidden=false;node.dataset.kind='touchdown';node.style.setProperty('--event-color','#a71930');
+        node.innerHTML='<div class="score-animation-content"><div class="score-animation-art"><span class="score-animation-crest-fallback">SF</span></div><div class="score-animation-copy"><div class="score-animation-meta"><span class="score-animation-detail">SF · +6</span></div><strong class="score-animation-title">TOUCHDOWN</strong><span class="score-animation-team-name">San Francisco 49ers</span></div></div>';
+        node.classList.add('is-playing');const box=node.getBoundingClientRect();return {top:box.top,left:box.left,right:box.right,width:box.width,height:box.height,viewportWidth:innerWidth,viewportHeight:innerHeight};
+      });
+      truth(animation.top>=0&&animation.top<24,'Fullscreen celebrations stay above the game center content');truth(animation.width<=720&&animation.width<animation.viewportWidth,'Fullscreen celebrations remain a compact, centered banner');truth(animation.height<=100&&animation.height<animation.viewportHeight/4,'Fullscreen celebrations keep their natural banner height instead of filling the screen');truth(animation.left>=0&&animation.right<=animation.viewportWidth,'Fullscreen celebration remains entirely on screen');
+      if(pass===1){await center.waitForTimeout(350);await screenshot(center,'game-center-fullscreen-touchdown');}
+      await center.evaluate(()=>{const node=document.querySelector('#center-scorebug .score-animation');node.hidden=true;node.classList.remove('is-playing');node.replaceChildren();delete document.body.dataset.fullscreen;});
+      await center.selectOption('#center-league-select','nba');await waitBoard(center,'#center-scorebug svg','nba');
       for(let repetition=0;repetition<2;repetition++)for(const style of SCOREBUG_STYLES){await center.selectOption('#center-style-select',style.id);result.gameCenterDropdownSelections=(result.gameCenterDropdownSelections||0)+1;}
       await center.selectOption('#center-style-select','nfl-blades');await waitBoard(center,'#center-scorebug svg','nba','nfl-blades');await center.reload();await waitBoard(center,'#center-scorebug svg','nba','nfl-blades');await waitBoard(page,'#scorebug-preview svg','nba','nfl-blades');await waitBoard(popup,'svg.scorebug','nba','nfl-blades');
       equal(await center.evaluate(()=>window.__qaHistoryErrors),[],'Game Center shares the bounded URL updater');
@@ -284,6 +302,13 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
           if(index===0){await page.selectOption('#demo-event',event.kind);await page.locator('#demo-play').click();}
           const overlay=page.locator('.score-animation');await overlay.waitFor({state:'visible'});await page.waitForFunction(kind=>document.querySelector('.score-animation')?.dataset.kind===kind,event.kind);
           equal(await overlay.locator('.score-animation-title').innerText(),event.title);equal(await overlay.getAttribute('data-demo'),'true');
+          if(event.kind==='touchdown'){
+            const colorTreatment=await overlay.evaluate(node=>{const style=getComputedStyle(node),rail=getComputedStyle(node,'::before'),mark=getComputedStyle(node.querySelector('.score-animation-art'));return{eventColor:node.style.getPropertyValue('--event-color'),background:style.backgroundImage,border:style.borderTopColor,railWidth:parseFloat(rail.width),railBackground:rail.backgroundImage,markBorder:mark.borderTopColor};});
+            truth(/^#[\da-f]{6}$/i.test(colorTreatment.eventColor),'Touchdown color comes from the scoring team');
+            truth(colorTreatment.background.startsWith('linear-gradient(')&&colorTreatment.border!=='rgba(255, 255, 255, 0.15)','Touchdown banner has a team-tinted background and border');
+            truth(colorTreatment.railWidth>=7&&colorTreatment.railBackground!=='none'&&colorTreatment.markBorder!=='rgba(255, 255, 255, 0.28)','Touchdown has a visible team-color rail and mark ring');
+            if(pass===1&&league.id==='nfl')await screenshot(page,'touchdown-animation');
+          }
           if(event.scope==='session'){truth(await page.locator('#demo-competitor-control').isHidden(),'Session events hide driver selector');equal(await overlay.locator('.score-animation-player-name,.score-animation-team-name,.score-animation-player-photo').count(),0);}
           await page.waitForFunction(kind=>window.__qaAnimationEvents.some(event=>event.kind===kind&&event.type==='animationend'&&event.name==='score-enter'),event.kind);
           // Queue the next demo through the real UI. Switching to a different

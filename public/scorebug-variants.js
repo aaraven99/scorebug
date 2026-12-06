@@ -182,8 +182,12 @@ function pods(ctx) {
   const y=12,h=78;
   let html='';
   if(['team-box','visor','triangle','shield','curved','nba-pods','large'].includes(varn))html+=`<path d="${panelShape(2,y-3,596,h+6,shape)}" fill="#a9b4be" stroke="#dce4e9"/>`;
-  html+=teamGroup(teams.away,'away',{x:5,y,w,h},ctx,{shape,scoreSize:['large','nba-prime','college-dark','nba-pods','gridiron','cbb-center'].includes(varn)?51:43,name:!['visor','gridiron','curved'].includes(varn),logoWidth:['visor','gridiron','nba-prime'].includes(varn)?72:56,strip:['gridiron','college-dark','school'].includes(varn)});
-  html+=teamGroup(teams.home,'home',{x:middle+gap+1,y,w,h},ctx,{shape,scoreSize:['large','nba-prime','college-dark','nba-pods','gridiron','cbb-center'].includes(varn)?51:43,name:!['visor','gridiron','curved'].includes(varn),logoWidth:['visor','gridiron','nba-prime'].includes(varn)?72:56,reverse:true,strip:['gridiron','college-dark','school'].includes(varn)});
+  // Dark Pods uses a solid dark team surface and a top team-color pinline.
+  // A second stripe at the panel's lower edge crossed the abbreviation and
+  // made the dark surface look like it stopped halfway through the team row.
+  const teamStrip=['gridiron','school'].includes(varn);
+  html+=teamGroup(teams.away,'away',{x:5,y,w,h},ctx,{shape,scoreSize:['large','nba-prime','college-dark','nba-pods','gridiron','cbb-center'].includes(varn)?51:43,name:!['visor','gridiron','curved'].includes(varn),logoWidth:['visor','gridiron','nba-prime'].includes(varn)?72:56,strip:teamStrip});
+  html+=teamGroup(teams.home,'home',{x:middle+gap+1,y,w,h},ctx,{shape,scoreSize:['large','nba-prime','college-dark','nba-pods','gridiron','cbb-center'].includes(varn)?51:43,name:!['visor','gridiron','curved'].includes(varn),logoWidth:['visor','gridiron','nba-prime'].includes(varn)?72:56,reverse:true,strip:teamStrip});
   if(varn==='circle') {
     html+=`<circle cx="300" cy="51" r="51" fill="#26323d" stroke="#c3cbd0" stroke-width="3"/>`;
     html+=infoPanel({x:middle+4,y:20,w:gap-8,h:64},ctx,{fill:'#26323d',mode:'column'});

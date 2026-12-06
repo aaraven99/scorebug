@@ -251,7 +251,7 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
     await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
     await page.locator('#all-styles').check();await page.locator('#style-search').fill('zz-no-style-qa');equal(await page.locator('.style-card').count(),0);
     await page.locator('.style-gallery-empty button').click();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
-    await page.locator('#style-browser-toggle').click();
+    await page.locator('#style-browser-close').click();
   });
 
   await check(`p${pass}:retired-league-and-style-link-falls-back`,async()=>{
@@ -264,8 +264,6 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
 
   await check(`p${pass}:main-phone-layout-and-standby-entry`,async()=>{
     await choose('nba','nfl-blades');await appView(page,'settings');await page.locator('button[data-orientation="horizontal"]').click();await appView(page,'watch');await appView(page,'styles');
-    if(await page.locator('#style-browser').isHidden())await page.locator('#style-browser-toggle').click();
-    await page.locator('#style-search').fill('Blades');
     for(const width of [320,390,768]){
       await page.setViewportSize({width,height:844});
       const geometry=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth,main:document.querySelector('.app-shell').getBoundingClientRect().right}));
@@ -273,8 +271,6 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
       await appView(page,'watch');const button=page.locator('#standby-button');equal(await button.getAttribute('href'),'/standby.html');await appView(page,'styles');
       if(pass===1)await screenshot(page,`main-${width}`);evidence.mobileWidths.push(width);
     }
-    if(await page.locator('#style-browser').isHidden())await page.locator('#style-browser-toggle').click();
-    await page.locator('#style-search').fill('');await page.locator('#style-browser-toggle').click();
     await page.setViewportSize({width:1366,height:900});
     const standalone=await context.newPage();await standalone.goto(new URL('/standby.html',page.url()).href);
     await standalone.locator('#standby-grid').waitFor();equal(await standalone.locator('link[rel="manifest"]').getAttribute('href'),'/standby.webmanifest');
