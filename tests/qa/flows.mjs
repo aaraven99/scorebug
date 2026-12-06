@@ -148,7 +148,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
             body.gameInfo.week=14;
             body.playerStats=[{key:'receiving',columns:['receptions','receivingYards','receivingTouchdowns'].map(key=>({key})),
               away:{athletes:[{player:net.fantasyPlayer,values:net.fantasyTouchdown?['2','41','1']:['1','10','0']}]},home:{athletes:[]}}];
-            if(net.fantasyTouchdown) body.eventPlays=[fantasyFact()];
+            body.eventPlays=net.fantasyTouchdown?[fantasyFact()]:[{id:'9000000000000',type:'Rush',typeId:'5',yardsGained:2,offenseTeamId:fantasyMatch.away.id}];
           }
           if(net.summaryMode==='empty'){body.teamStats=[];body.allTeamStats=[];body.playByPlay=[];}
           return await settleRoute(route,'fulfill',{json:body});
@@ -374,11 +374,11 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await lineupPage.locator('#fantasy-player option[value="990001"]').waitFor({state:'attached'});
       await lineupPage.selectOption('#fantasy-player','990001');
       await lineupPage.locator('#fantasy-add').click();
-      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.textContent.includes('2 PPR · Week 14'));
+      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup li > span')?.textContent==='2 PPR · Week 14');
       await lineupPage.reload();await waitBoard(lineupPage,'#scorebug-preview svg','nba','nfl-blades');
       await appView(lineupPage,'favorites');
       await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.textContent.includes('Fixture Receiver'));
-      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.textContent.includes('2 PPR · Week 14'));
+      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup li > span')?.textContent==='2 PPR · Week 14');
       await appView(lineupPage,'watch');
       fantasy.net.fantasyTouchdown=true;
       const alert=lineupPage.locator('.score-animation[data-kind="touchdown"]');

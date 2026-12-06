@@ -21,6 +21,7 @@ export function createFantasyActivity({ onEvents = () => {}, onUpdate = () => {}
 
   function report() {
     const points = new Map();
+    const scheduleDelayed = feedIsStale(scoreboard?.data, Boolean(scoreboard?.error));
     for (const { details, game } of watches.values()) {
       for (const player of lineup) {
         const value = fantasyBoxPoints(details, player.id);
@@ -29,11 +30,11 @@ export function createFantasyActivity({ onEvents = () => {}, onUpdate = () => {}
         const previous = points.get(player.id);
         // Use the latest reported NFL week when a backup schedule spans weeks.
         if (!previous || Date.parse(game.startTime) > Date.parse(previous.startTime)) {
-          points.set(player.id, { value, week, startTime: game.startTime, delayed: Boolean(details.stale || details.statsStale || scoreboard?.error) });
+          points.set(player.id, { value, week, startTime: game.startTime, delayed: Boolean(scheduleDelayed || details.stale || details.statsStale) });
         }
       }
     }
-    onUpdate(points, Boolean(scoreboard?.error));
+    onUpdate(points, Boolean(scoreboard?.error || (points.size && scheduleDelayed)));
   }
 
   function process(watch) {
