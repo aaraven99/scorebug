@@ -1,4 +1,4 @@
-import { SCOREBUG_STYLES } from '../../public/scorebug-styles.js';
+import { SUPPORTED_SCOREBUG_STYLES as SCOREBUG_STYLES } from '../../public/scorebug-styles.js';
 import { FAVORITE_TEAM_INDEX } from '../../public/favorite-team-index.js';
 import { localTeamLogo } from '../../public/team-assets.js';
 import { MULTISPORT_LOGO_ARTWORK } from '../../public/team-logo-artwork.js';
@@ -10,12 +10,12 @@ const appView=async(page,view)=>{await page.locator(`[data-app-view="${view}"]`)
 export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engine,equal,truth,prefs,directories}) {
   const original=await prefs(page);
   const bears=directories.nfl?.teams.find(team=>team.name==='Chicago Bears');
-  const stars=directories.nwsl?.teams.find(team=>/Chicago (?:Stars|Red Stars)/.test(team.name));
-  truth(Boolean(bears?.logo&&stars),'The audited Bears and Chicago Stars fixtures are available');
+  const bulls=directories.nba?.teams.find(team=>team.name==='Chicago Bulls');
+  truth(Boolean(bears?.logo&&bulls),'The audited Bears and Bulls fixtures are available');
   // A fresh URL requests the real logo path rather than reusing decoded image
   // data from earlier tests. Only this test's saved favorite uses the query.
   const logo=new URL(bears.logo);logo.searchParams.set('qa-favorite-failure',`${engine}-${pass}`);
-  const favorites=[['nfl',{...bears,logo:logo.href}],['nwsl',stars]].map(([leagueId,team])=>({leagueId,teamId:team.id,name:team.name,abbreviation:team.abbreviation,logo:team.logo,color:team.color}));
+  const favorites=[['nfl',{...bears,logo:logo.href}],['nba',bulls]].map(([leagueId,team])=>({leagueId,teamId:team.id,name:team.name,abbreviation:team.abbreviation,logo:team.logo,color:team.color}));
   let releaseImage,pointerDown=false,requests=0,gestureTrace=[];
   const failureGate=new Promise(resolve=>releaseImage=resolve);
   const match=url=>url.href===logo.href;
@@ -82,14 +82,14 @@ export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engi
     gestureTrace=await page.evaluate(()=>{window.__qaFavoriteGestureMeasure('after-image-error');return window.__qaFavoriteGestureTrace();});
     equal(after,before,`A failed favorite logo must not move or resize the Remove button during a pointer gesture\nGesture trace: ${JSON.stringify({beforeReload,events:gestureTrace})}`);
     await page.mouse.up();pointerDown=false;
-    equal((await prefs(page)).favorites.map(team=>team.teamId),[stars.id],'The original pointerup removes Bears immediately');
-    equal(await page.locator('#favorite-chips button').count(),1,'Only the Stars favorite remains in the UI');
-    await page.getByRole('button',{name:`Remove ${stars.name} from favorites`,exact:true}).click();
+    equal((await prefs(page)).favorites.map(team=>team.teamId),[bulls.id],'The original pointerup removes Bears immediately');
+    equal(await page.locator('#favorite-chips button').count(),1,'Only the Bulls favorite remains in the UI');
+    await page.getByRole('button',{name:`Remove ${bulls.name} from favorites`,exact:true}).click();
     await appView(page,'watch');await page.selectOption('#league-select','nfl');await appView(page,'styles');await page.selectOption('#style-select','nfl-blades');await appView(page,'watch');
     equal((await prefs(page)).favorites,[],'A second removal and rapid sport/style changes keep both teams removed');
     gestureTrace=await page.evaluate(()=>{window.__qaFavoriteGestureMeasure('after-removals');window.__qaStopFavoriteGestureTrace();return window.__qaFavoriteGestureTrace();});
     await page.reload({waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>document.querySelector('#league-select')?.options.length>20);
+    await page.waitForFunction(()=>document.querySelector('#league-select')?.options.length===2);
     const restored=await prefs(page);
     equal(restored.favorites,[],'Both removals persist after reload');
     equal([restored.leagueId,restored.styleId],['nfl','nfl-blades'],'The requested sport and style persist with the removals');
@@ -248,26 +248,18 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
     await page.locator('#all-styles').check();await page.locator('#favorite-styles-only').uncheck();
     await page.locator('#style-search').fill('Blades');
     equal(await page.locator('.style-card').count(),1);equal(await page.locator('.style-card').getAttribute('data-style-id'),'nfl-blades');
-    await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),0);
-    await page.locator('.style-gallery-empty button').click();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
-    await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.filter(style=>style.sport==='basketball').length);
+    await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
     await page.locator('#all-styles').check();await page.locator('#style-search').fill('zz-no-style-qa');equal(await page.locator('.style-card').count(),0);
     await page.locator('.style-gallery-empty button').click();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
     await page.locator('#style-browser-toggle').click();
   });
 
-  await check(`p${pass}:f1-driver-dropdown-and-single-line-name`,async()=>{
-    await choose('f1','f1-rounded-tower');if(!await page.locator('.watch-demo').evaluate(node=>node.open))await page.locator('.watch-demo > summary').click();
-    const driverValues=await page.locator('#demo-team option').evaluateAll(nodes=>nodes.map(node=>node.value));
-    equal(driverValues.length,22,'Every reported driver is available to demo');
-    for(const value of driverValues){await page.selectOption('#demo-team',value);equal(await page.locator('#demo-team').inputValue(),value);evidence.driverSelections++;}
-    await page.selectOption('#demo-team',driverValues[0]);await page.selectOption('#demo-event','lead-change');await page.locator('#demo-play').click();
-    const name=page.locator('.score-animation-player-name');await name.waitFor({state:'visible'});
-    equal(await name.innerText(),'Kimi Antonelli');
-    const geometry=await name.evaluate(node=>{const box=node.getBoundingClientRect(),css=getComputedStyle(node);return{width:box.width,height:box.height,lineHeight:parseFloat(css.lineHeight),scrollWidth:node.scrollWidth,clientWidth:node.clientWidth};});
-    truth(geometry.height<=geometry.lineHeight+1&&geometry.scrollWidth<=geometry.clientWidth+1,'Driver name occupies one fitted line');
-    if(pass===1)await screenshot(page,'f1-driver-animation');
-    await page.locator('.score-animation').waitFor({state:'hidden',timeout:6000});
+  await check(`p${pass}:retired-league-and-style-link-falls-back`,async()=>{
+    const old=new URL('/?league=f1&style=f1-rounded-tower&game=f1:123',page.url());
+    await page.goto(old.href);
+    await waitBoard(page,'#scorebug-preview svg.scorebug','nfl','nfl-blades');
+    equal(await page.locator('#league-select option').evaluateAll(nodes=>nodes.map(node=>node.value)),['nfl','nba']);
+    equal((await prefs(page)).gameId,null);
   });
 
   await check(`p${pass}:main-phone-layout-and-standby-entry`,async()=>{

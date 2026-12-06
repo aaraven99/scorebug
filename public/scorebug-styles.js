@@ -92,6 +92,7 @@ const descriptions={blades:'Slanted team panels with a centered game clock benea
 const atlasStyles=entries.map(([referenceNumber,id,name,sport,network,era,referencePage,family,variant])=>Object.freeze({id,name,label:name,sport,network,era,referenceNumber,referencePage,family,variant,description:descriptions[family]}));
 const originalStyles=[Object.freeze({id:'f1-pitwall',name:'Pitwall',label:'Pitwall',sport:'racing',network:'Scorebug Original',era:'2026',referenceNumber:null,referencePage:null,family:'timing',variant:'pitwall',description:'A detailed timing tower for reported Formula 1 race data.'})];
 export const SCOREBUG_STYLES=Object.freeze([...atlasStyles,...originalStyles]);
+export const SUPPORTED_SCOREBUG_STYLES=Object.freeze(SCOREBUG_STYLES.filter(style=>style.id===DEFAULT_STYLE));
 const byId=new Map(SCOREBUG_STYLES.map(style=>[style.id,style]));
 export function getScorebugStyle(id){return byId.get(id)||byId.get(DEFAULT_STYLE);}
 export function isScorebugStyle(id){return byId.has(id);}

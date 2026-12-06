@@ -13,3 +13,6 @@ body[data-controls=hidden] .standby-header,body[data-controls=hidden] .standby-t
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 @media(max-width:699px) and (orientation:portrait){body:not([data-controls=hidden]) .standby-grid:not([data-count="1"]) .standby-card{min-height:224px}}
 @media(orientation:landscape) and (max-height:600px){body[data-controls=hidden] .standby-card,body[data-controls=hidden] .standby-grid:not([data-count="1"]) .standby-card{min-height:110px}}
+
+.standby-shell:has(#standby-add-status:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}
+#standby-add-status{margin:0 18px 8px}

@@ -26,7 +26,18 @@ export function fieldSituation(game) {
   return { offense, defense, progress, firstDown, label: field, downDistance: game.downDistance || '' };
 }
 
-export function renderField(game) {
+export function gameSurfaceColor(game, { stale = false } = {}) {
+  const possession = !stale && game?.phase === 'live' && game.possessionTeamId;
+  const offense = possession && [game.away, game.home].find(team => String(team?.id) === String(possession));
+  const color = offense?.color || game?.home?.color;
+  if (typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)) return '#283039';
+  // Darken light team colors so the white field marks stay legible.
+  const channels = color.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+  const scale = 128 / Math.max(128, ...channels);
+  return `#${channels.map(channel => Math.round(channel * scale).toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function renderField(game, options) {
   const situation = fieldSituation(game);
   if (!situation) {
     const phase = game?.phase;
@@ -41,5 +52,5 @@ export function renderField(game) {
     return `<path d="M${x(yards)} 12V88" stroke="#d6e4cd" stroke-opacity=".25" stroke-width=".7"/><text x="${x(yards)}" y="25" text-anchor="middle">${yards <= 50 ? yards : 100 - yards}</text><text x="${x(yards)}" y="80" text-anchor="middle">${yards <= 50 ? yards : 100 - yards}</text>`;
   }).join('');
   const hashes = Array.from({ length: 19 }, (_, index) => { const point = x((index + 1) * 5); return `<path d="M${point} 39v4m0 14v4" stroke="#e0e8d7" stroke-opacity=".4" stroke-width=".8"/>`; }).join('');
-  return `<svg class="mini-field" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 100" role="img" aria-label="${escape(`${offense.abbreviation} ball at ${label}; schematic shows offense moving right`)}"><rect x="1" y="1" width="394" height="98" rx="5" fill="#233a2a"/><path d="M33 1V99M363 1V99" stroke="#d6e4cd" stroke-opacity=".5"/><text class="endzone" transform="translate(20 51) rotate(-90)" text-anchor="middle">${escape(offense.abbreviation)}</text><text class="endzone" transform="translate(378 51) rotate(90)" text-anchor="middle">${escape(defense.abbreviation)}</text>${lines}${hashes}${firstDown !== null && firstDown !== progress ? `<path d="M${x(firstDown)} 7V93" stroke="#eac15b" stroke-width="2"/>` : ''}<path d="M${x(progress)} 7V93" stroke="#7ec4ec" stroke-width="2.3"/><circle cx="${x(progress)}" cy="50" r="7" fill="#f3eee0"/><path d="M${x(progress) - 3} 50h6m-2-2v4" stroke="#263d2b" stroke-width="1"/></svg>`;
+  return `<svg class="mini-field" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 100" role="img" aria-label="${escape(`${offense.abbreviation} ball at ${label}; schematic shows offense moving right`)}"><rect x="1" y="1" width="394" height="98" rx="5" fill="${gameSurfaceColor(game, options)}"/><path d="M33 1V99M363 1V99" stroke="#d6e4cd" stroke-opacity=".5"/><text class="endzone" transform="translate(20 51) rotate(-90)" text-anchor="middle">${escape(offense.abbreviation)}</text><text class="endzone" transform="translate(378 51) rotate(90)" text-anchor="middle">${escape(defense.abbreviation)}</text>${lines}${hashes}${firstDown !== null && firstDown !== progress ? `<path d="M${x(firstDown)} 7V93" stroke="#eac15b" stroke-width="2"/>` : ''}<path d="M${x(progress)} 7V93" stroke="#7ec4ec" stroke-width="2.3"/><circle cx="${x(progress)}" cy="50" r="7" fill="#f3eee0"/><path d="M${x(progress) - 3} 50h6m-2-2v4" stroke="#263d2b" stroke-width="1"/></svg>`;
 }

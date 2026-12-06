@@ -1,3 +1,4 @@
+import { validateSupportedLeague } from '../lib/sports.mjs';
 import { ScoreboardError } from '../lib/nfl.mjs';
 import { getScoreboard } from '../lib/multisport.mjs';
 
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
     if (dates.length > 1) throw new ScoreboardError('Provide only one date.', { statusCode: 400, code: 'INVALID_DATE' });
     const leagues = url.searchParams.getAll('league');
     if (leagues.length > 1) throw new ScoreboardError('Choose one league.', { statusCode: 400, code: 'INVALID_LEAGUE' });
-    const data = await getScoreboard({ date: dates[0], leagueId: leagues[0] });
+    const data = await getScoreboard({ date: dates[0], leagueId: validateSupportedLeague(leagues[0]) });
     res.statusCode = 200;
     if (data.retryAfterMs > 0) res.setHeader('Retry-After', String(Math.ceil(data.retryAfterMs / 1000)));
     res.end(req.method === 'HEAD' ? undefined : JSON.stringify(data));

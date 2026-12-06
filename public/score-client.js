@@ -1,3 +1,4 @@
+import { getSupportedLeague } from './sports.js';
 import { normalizePreferencePatch, normalizeFavorites, normalizeFavoriteStyleIds, normalizeFavoriteLeagueIds, supportedGameId, gameLeague, matchesFavorite, validLeagueId, leagueOfId, validDate } from './preferences-model.js';
 import { LIVE_POLL_INTERVAL_MS, FEED_REQUEST_TIMEOUT_MS, nextPollDelay, responseRetryMs, snapshotIsOlder } from './feed-state.js';
 import { createPreferenceURLSync, URL_PREFERENCE_FIELDS } from './preference-url.js';
@@ -252,12 +253,15 @@ export async function initializePreferences() {
   if(recoveringURL)acceptPreferences(recoveringURL,{persist:false});
   const query = new URLSearchParams(recoveringURL?'':globalThis.location?.search || '');
   const patch = {};
-  if (validLeagueId(query.get('league'))) patch.leagueId = query.get('league');
+  if (query.has('league')) patch.leagueId = getSupportedLeague(query.get('league'))?.id || DEFAULT_PREFERENCES.leagueId;
   if (query.has('style')) Object.assign(patch, normalizePreferencePatch({styleId:query.get('style')}));
   if (patch.styleId && patch.styleId !== preferences.styleId) patch.styleAuto = false;
   if (query.has('rows') && /^\d{1,2}$/.test(query.get('rows'))) Object.assign(patch, normalizePreferencePatch({racingRows:Number(query.get('rows'))}));
-  if (isSupportedGameId(query.get('game'))) patch.gameId = query.get('game');
-  else if (query.has('game') && query.get('game') === '') patch.gameId = null;
+  if (query.has('game')) {
+    const id = query.get('game');
+    if (isSupportedGameId(id)) patch.gameId = getSupportedLeague(leagueOfId(id)) ? id : null;
+    else if (id === '') patch.gameId = null;
+  }
   if (query.has('date')) patch.date = validDate(query.get('date')) ? query.get('date') : null;
   if (/^[A-Z]{2,4}$/.test(query.get('team') || '')) patch.team = query.get('team');
   if (patch.gameId) patch.leagueId ||= leagueOfId(patch.gameId);
@@ -276,7 +280,7 @@ export async function updatePreferences(patch,{updateURL=false}={}) {
   if (Object.hasOwn(normalizePreferencePatch(patch), 'favoriteStyleIds')) favoriteStylesChannel?.postMessage([...preferences.favoriteStyleIds]);
   if (Object.hasOwn(normalizePreferencePatch(patch), 'favoriteLeagueIds')) favoriteLeaguesChannel?.postMessage([...preferences.favoriteLeagueIds]);
   if (globalThis.scorebugDesktop) {
-    try { acceptPreferences(await globalThis.scorebugDesktop.setPreferences(patch)); }
+    try { acceptPreferences(await globalThis.scorebugDesktop.setPreferences({ ...patch, ...normalizePreferencePatch(patch) })); }
     catch (error) { console.warn('Could not save desktop preference:', error.message); }
   }
   return getPreferences();

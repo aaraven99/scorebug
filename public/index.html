@@ -37,7 +37,7 @@
       <section id="view-watch" class="app-view watch-view" role="tabpanel" aria-labelledby="tab-watch" data-app-panel="watch">
         <div class="intro watch-intro">
           <div><p class="eyebrow">YOUR GAME, ALWAYS IN VIEW</p><h1 id="page-title">Keep your game close.</h1><p>Choose a matchup. Your scorebug stays above the noise.</p></div>
-          <a id="standby-button" class="standby-shortcut" href="/standby.html"><span class="standby-shortcut-icon" aria-hidden="true">↗</span><span><strong>Phone Standby</strong><small>Follow up to four games</small></span></a>
+          <a id="standby-button" class="standby-shortcut" href="/standby.html"><span class="standby-shortcut-icon" aria-hidden="true">↗</span><span><strong>Multiview</strong><small>Watch up to four games together</small></span></a>
         </div>
 
         <section class="watch-pickers" aria-label="Choose a game">
@@ -59,6 +59,7 @@
               <button id="reference-toggle" type="button" class="text-button" aria-pressed="false">Sample matchup</button>
               <button id="float-button" type="button" class="primary-button"><span id="float-button-label">Open floating scorebug</span></button>
               <button id="clean-button" type="button" class="secondary-button" title="Open just the scoreboard">Clean view</button>
+              <a id="multiview-add" class="secondary-button" href="/standby.html" hidden>Add to Multiview</a>
               <button id="game-center-button" type="button" class="secondary-button">Game center</button>
             </div>
           </div>
@@ -81,7 +82,7 @@
       </section>
 
       <section id="view-styles" class="app-view" role="tabpanel" aria-labelledby="tab-styles" data-app-panel="styles" hidden>
-        <div class="view-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h1>Scorebug styles</h1><p>Pick a look. Every style keeps the selected sport’s own data.</p></div></div>
+        <div class="view-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h1>Scorebug styles</h1><p>Blades is available for NFL and NBA games.</p></div></div>
         <section class="style-controls" aria-label="Scorebug style">
           <div class="style-choice"><label for="style-select">Current style</label><div class="style-select-row"><select id="style-select" aria-describedby="style-note"></select><button type="button" id="favorite-current-style" class="style-favorite-button" aria-pressed="false" aria-label="Favorite this scorebug style" title="Add to favorite styles"></button></div></div>
           <button type="button" class="secondary-button style-browser-toggle" id="style-browser-toggle" aria-expanded="false" aria-controls="style-browser"><span>Browse styles</span><span class="dropdown-chevron" aria-hidden="true">⌄</span></button>
@@ -89,7 +90,7 @@
         <p class="style-note" id="style-note"></p>
         <div id="racing-row-controls" class="racing-row-controls" hidden><div class="size-row"><label for="racing-rows">Drivers shown</label><output id="racing-rows-value" for="racing-rows">6</output></div><input id="racing-rows" type="range" min="3" max="22" step="1" value="6" aria-label="Drivers shown"><p id="racing-rows-note" class="small-note">Show the front runners or expand to the full field.</p></div>
         <section id="favorite-styles" class="favorite-styles" aria-labelledby="favorite-styles-title"><div><p class="eyebrow">SAVED FOR LATER</p><h2 id="favorite-styles-title">Favorite styles</h2></div><div id="favorite-style-picks" class="favorite-style-picks" aria-label="Favorite scorebug styles"></div><p id="favorite-styles-empty">Star a look to keep it here.</p><p id="style-favorites-status" class="sr-only" role="status" aria-live="polite"></p></section>
-        <div id="style-browser" class="style-browser" hidden><div class="style-browser-heading"><div><p class="eyebrow">THE LIBRARY</p><h2>Find your scorebug</h2></div><button type="button" id="style-browser-close" class="secondary-button" aria-label="Close style browser">Close</button></div><div class="style-browser-tools"><label for="style-search">Search styles</label><input id="style-search" type="search" placeholder="Blades, F1, timing tower…"><div class="style-browser-filters"><label class="style-filter-label"><input type="checkbox" id="all-styles" checked> All sports</label><label class="style-filter-label"><input type="checkbox" id="favorite-styles-only"> Favorites only</label></div></div><div id="style-gallery" class="style-gallery" aria-label="Scorebug styles"></div><p class="small-note">All 84 styles are searchable. Style names and years describe Scorebug’s original fan designs.</p></div>
+        <div id="style-browser" class="style-browser" hidden><div class="style-browser-heading"><div><p class="eyebrow">THE LIBRARY</p><h2>Find your scorebug</h2></div><button type="button" id="style-browser-close" class="secondary-button" aria-label="Close style browser">Close</button></div><div class="style-browser-tools"><label for="style-search">Search styles</label><input id="style-search" type="search" placeholder="Blades"><div class="style-browser-filters"><label class="style-filter-label"><input type="checkbox" id="all-styles" checked> Both leagues</label><label class="style-filter-label"><input type="checkbox" id="favorite-styles-only"> Favorites only</label></div></div><div id="style-gallery" class="style-gallery" aria-label="Scorebug styles"></div><p class="small-note">Blades is an original fan design.</p></div>
       </section>
 
       <section id="view-favorites" class="app-view" role="tabpanel" aria-labelledby="tab-favorites" data-app-panel="favorites" hidden>

@@ -104,6 +104,7 @@ export function createScoreAnimations(host) {
   function finishExit(record, token) {
     if (active !== record || record.exitToken !== token || record.phase !== 'exiting') return;
     window.clearTimeout(record.exitTimer);
+    if (record.exitFrame != null) window.cancelAnimationFrame(record.exitFrame);
     if (record.onExit) overlay.removeEventListener('animationend', record.onExit);
     active = null; resetOverlay();
     if (queue.length) {
@@ -132,10 +133,17 @@ export function createScoreAnimations(host) {
       return;
     }
     if (animation?.playState === 'finished' && record.finishedAnimation !== animation) {
-      // Give the browser's queued animationend event a turn before treating an
-      // already-finished timeline as a lost event. This is cleanup, not duration.
+      // WebKit can report a finished timeline before its rendering update
+      // dispatches animationend. Allow that rendering update to run.
       record.finishedAnimation = animation;
-      record.exitTimer = window.setTimeout(() => watchExit(record, token), 80);
+      if (window.requestAnimationFrame) {
+        record.exitFrame = window.requestAnimationFrame(() => {
+          record.exitFrame = window.requestAnimationFrame(() => finishExit(record, token));
+        });
+        record.exitTimer = window.setTimeout(() => finishExit(record, token), 1500);
+      } else {
+        record.exitTimer = window.setTimeout(() => watchExit(record, token), 80);
+      }
       return;
     }
     finishExit(record, token);

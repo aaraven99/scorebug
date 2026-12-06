@@ -14,6 +14,7 @@ export function createAllLeagueLiveFeed({
   refreshInterval = 45000,
   requestTimeout = 12000,
   baseURL,
+  leagues = LEAGUES,
 } = {}) {
   let states = new Map(), controllers = new Set(), timer = null, generation = 0;
   let running = false, inFlight = false, refreshQueued = false;
@@ -71,7 +72,7 @@ export function createAllLeagueLiveFeed({
   }
 
   function start(excludedLeagueId) {
-    const ids = LEAGUES.map(league => league.id).filter(id => id !== excludedLeagueId);
+    const ids = leagues.map(league => league.id).filter(id => id !== excludedLeagueId);
     if (running && JSON.stringify([...states.keys()]) === JSON.stringify(ids)) return;
     stop();
     running = true;
@@ -93,7 +94,7 @@ export function createAllLeagueLiveFeed({
 
   function result(favoriteLeagueIds = []) {
     const favoriteIds = new Set(favoriteLeagueIds);
-    const leagueOrder = new Map(LEAGUES.map((league, index) => [league.id, index]));
+    const leagueOrder = new Map(leagues.map((league, index) => [league.id, index]));
     const games = [];
     let loading = false, unavailable = 0, checked = 0;
     for (const [leagueId, state] of states) {

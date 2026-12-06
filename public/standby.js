@@ -1,5 +1,5 @@
 import { renderScorebug } from './scorebug.js';
-import { getLeague, leagueGroups, sportFor } from './sports.js';
+import { getSupportedLeague as getLeague, SUPPORTED_LEAGUES, sportFor } from './sports.js';
 import { leagueLogoPath } from './league-assets.js';
 import { styleDescription } from './scorebug-styles.js';
 import { styleOptionGroups, styleOptionLabel } from './style-favorites.js';
@@ -17,7 +17,14 @@ try { hasSavedBoard = Array.isArray(JSON.parse(storage?.getItem('scorebug.standb
 if (!hasSavedBoard && typeof window.scorebugDesktop?.getPreferences === 'function') {
   try { initialState = normalizeStandbyState({ slots: [await window.scorebugDesktop.getPreferences()] }); } catch { /* Local defaults remain usable. */ }
 }
+const seed = new URL(location.href).searchParams;
 let state = seedStandbyFromURL(initialState, location.href);
+if (seed.get('add') === '1' && state.slots.length === MAX_STANDBY_SLOTS
+    && !state.slots.some(slot => slot.leagueId === seed.get('league') && slot.gameId === seed.get('game'))) {
+  const notice = $('standby-add-status');
+  notice.textContent = 'Multiview is full. Use Change to replace a game, or remove one to make room.';
+  notice.hidden = false;
+}
 let editingId = null, returnFocus = null, controlsHidden = false, disposed = false, ageTimer = null;
 let gameOptionsKey = '', lifecycleActive = false;
 const cards = new Map(), remembered = new Map();
@@ -39,7 +46,7 @@ function save() {
 }
 function consumeSeedURL() {
   const url = new URL(location.href);
-  for (const key of ['league', 'game', 'style', 'date', 'rows']) url.searchParams.delete(key);
+  for (const key of ['add', 'league', 'game', 'style', 'date', 'rows']) url.searchParams.delete(key);
   try { history.replaceState(null, '', url); } catch { /* Saved layout still applies. */ }
 }
 function buildCard(slot) {
@@ -203,7 +210,7 @@ function setLifecycle(active) {
   } else wake.pause();
 }
 
-for (const group of leagueGroups()) {
+for (const group of [{ label: "Leagues", leagues: SUPPORTED_LEAGUES }]) {
   const optgroup = document.createElement('optgroup'); optgroup.label = group.label;
   for (const league of group.leagues) { const option=new Option(league.name,league.id);option.dataset.logo=leagueLogoPath(league.id);optgroup.append(option); } $('slot-league').append(optgroup);
 }

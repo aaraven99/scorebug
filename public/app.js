@@ -1,7 +1,7 @@
 import { renderScorebug } from './scorebug.js';
-import { getScorebugStyle, defaultStyleForSport, styleDescription } from './scorebug-styles.js';
+import { getScorebugStyle, DEFAULT_STYLE, styleDescription } from './scorebug-styles.js';
 import { referenceForLeague } from './sport-fixtures.js';
-import { leagueGroups, getLeague, normalizeLeague, sportFor } from './sports.js';
+import { SUPPORTED_LEAGUES, getSupportedLeague as getLeague, normalizeLeague, sportFor } from './sports.js';
 import { leagueLogoPath } from './league-assets.js';
 import { normalizeFavorites, normalizeFavoriteStyleIds, normalizeFavoriteLeagueIds, gameLeague, normalizeRacingRows, MIN_RACING_ROWS, MAX_RACING_ROWS } from './preferences-model.js';
 import { toggleFavoriteStyleIds, styleOptionGroups, styleOptionLabel, filterScorebugStyles } from './style-favorites.js';
@@ -15,6 +15,7 @@ import { createLiveGameList } from './live-games.js';
 import { createFavoritesFeed } from './favorites.js';
 import { createAllLeagueLiveFeed } from './live-leagues.js';
 import { createFavoriteDirectoryStore, favoriteFromTeam, favoriteSearchKey, favoriteTeamKey, searchFavoriteTeams } from './favorite-search.js';
+import { multiviewURL } from './standby-model.js';
 import { widgetPopupSize } from './widget-layout.js';
 import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
 import { initializePreferences, getPreferences, updatePreferences, onPreferences, selectGame, activeGames, ScoreboardPoller, feedIsStale, checkedAgo, gameLabel } from './score-client.js';
@@ -48,7 +49,7 @@ let reference=false, demoReference=false, demoSequence=0, previewContext=null, p
 let favoriteStylesKey=null, favoriteLeaguesKey=null, galleryFavoritesKey='', styleFavoriteWrite=Promise.resolve(), leagueFavoriteWrite=Promise.resolve();
 let autoFavoriteSelection=null, autoFavoritePaused=false;
 let directory=[], directoryLeague=null, favoriteLeague='all', favoriteAdding=false, favoriteResultsKey='', favoriteCoverageKey='', favoriteGlobalStarted=false;
-const directoryStore=createFavoriteDirectoryStore({onChange:directoryChanged});
+const directoryStore=createFavoriteDirectoryStore({onChange:directoryChanged,leagues:SUPPORTED_LEAGUES});
 const directoryController={abort:()=>directoryStore.stop()};
 const animations=createScoreAnimations($('scorebug-preview'));
 const activity=createGameActivity({onEvents:(events,game)=>animations.enqueue(events,game),onReset:()=>animations.clear(),onDetails:()=>{renderPreview();renderHealth();}});
@@ -63,12 +64,11 @@ function phaseLabel(game){return game?.isLive?'LIVE':({halftime:'HALFTIME',inter
 function updateActivity(){activity.setGame(reference?null:selectGame(snapshot.data?.games,preferences),preferences.date||'current',snapshot.data?.fetchedAt,{sourceId:snapshot.data?.sourceId,stale:snapshot.data?.stale,error:Boolean(snapshot.error)});}
 function floatingSize(){return widgetPopupSize(preferences);}
 function resizeFloatingWindow(){if(!pipWindow||pipWindow.closed)return;try{const size=floatingSize();pipWindow.resizeTo(size.width,size.height);}catch{}}
-function defaultStyle(leagueId){const sport=getLeague(leagueId)?.sport;return defaultStyleForSport(sport);}
 function changeSelection(patch, { automatic = false } = {}){
   if(!automatic)autoFavoriteSelection=null;
   autoFavoritePaused=!automatic;
   reference=false;demoReference=false;animations.clearDemo();
-  if(patch.leagueId && patch.leagueId!==preferences.leagueId){patch={gameId:null,date:null,...(preferences.styleAuto!==false?{styleId:defaultStyle(patch.leagueId)}:{}),...patch};previewDetails.close({immediate:true});}
+  if(patch.leagueId && patch.leagueId!==preferences.leagueId){patch={gameId:null,date:null,...(preferences.styleAuto!==false?{styleId:DEFAULT_STYLE}:{}),...patch};previewDetails.close({immediate:true});}
   return updatePreferences(patch,{updateURL:true});
 }
 function chooseStyle(styleId){
@@ -159,7 +159,7 @@ const otherLiveList=createLiveGameList($('other-live-games'),{onChoose:chooseGam
 const favoriteList=createLiveGameList($('favorite-games'),{onChoose:chooseGame,onFocusedGameRemoved:()=>$('favorite-editor').querySelector('summary').focus({preventScroll:true})});
 const favoritesFeed=createFavoritesFeed({onUpdate:()=>renderFavorites()});
 let otherLiveExpanded=false;
-const allLeagueLiveFeed=createAllLeagueLiveFeed({onUpdate:()=>renderOtherLiveGames()});
+const allLeagueLiveFeed=createAllLeagueLiveFeed({leagues:SUPPORTED_LEAGUES,onUpdate:()=>renderOtherLiveGames()});
 function renderOtherLiveGames(){
   if(!otherLiveExpanded)return;
   const value=allLeagueLiveFeed.result(preferences.favoriteLeagueIds);
@@ -367,6 +367,8 @@ function renderGames(){
   const desired=games.length?games.map(game=>[game.id,`${gameLabel(game)} · ${phaseLabel(game)}`]):[['',snapshot.loading?'Loading events…':'No events available — try another date']];
   desired.forEach(([value,text],index)=>{const option=options.get(value)||new Option(text,value);if(option.text!==text)option.text=text;if(select.options[index]!==option)select.insertBefore(option,select.options[index]||null);options.delete(value);});for(const option of options.values())option.remove();select.disabled=!games.length;select.value=current?.id||'';
   label('games-count',games.length?`${games.length} EVENTS`:league().name);
+  $('multiview-add').hidden=!current;
+  if(current) $('multiview-add').href=multiviewURL(preferences,current);
   const delayed=snapshot.data&&feedIsStale(snapshot.data,Boolean(snapshot.error));$('feed-error').hidden=!snapshot.error&&!delayed;label('feed-error',snapshot.error||delayed?'Reconnecting automatically. The last received data stays visible and is marked as delayed.':'');
   const teams=$('match-teams');teams.replaceChildren();
   if(current){
@@ -385,8 +387,6 @@ function renderStyleGallery(){
   const query=$('style-search').value.trim(),all=$('all-styles').checked,favoritesOnly=$('favorite-styles-only').checked,ids=normalizeFavoriteStyleIds(preferences.favoriteStyleIds);
   const key=JSON.stringify([preferences.leagueId,preferences.styleId,query,all,favoritesOnly]),savedKey=JSON.stringify(ids);
   if(key===galleryKey&&savedKey===galleryFavoritesKey)return;
-  // A star changes one control, not the 84 SVG previews. Only a favorites-only
-  // view needs its card list rebuilt when saved styles change.
   if(key===galleryKey&&!favoritesOnly){
     galleryFavoritesKey=savedKey;
     for(const card of $('style-gallery').querySelectorAll('.style-card'))setFavoriteStyleButton(card.querySelector('[data-style-action="favorite"]'),getScorebugStyle(card.dataset.styleId),ids.includes(card.dataset.styleId));
@@ -445,7 +445,7 @@ onPreferences(next=>{
 });
 const previewDetails=attachDetailsHover($('scorebug-preview'),{enabled:()=>!reference&&!demoReference});
 function addLeagueOptions(select){
-  for(const group of leagueGroups()){
+  for(const group of [{label:"Leagues",leagues:SUPPORTED_LEAGUES}]){
     const optgroup=document.createElement('optgroup');optgroup.label=group.label;optgroup.dataset.leagueGroup=group.id;
     for(const item of group.leagues){const option=new Option(item.name,item.id);option.dataset.logo=leagueLogoPath(item.id);optgroup.append(option);}select.append(optgroup);
   }
@@ -553,7 +553,6 @@ if (desktop) {
   $('floating-hint').textContent = 'Hover the scorebug for controls, or right-click it for the full menu. Close this settings window to keep watching.';
   $('clean-button').hidden = true;
   if(navigator.platform.startsWith('Win')){
-    $('standby-button').hidden=true;
     document.querySelector('[data-settings-link="downloads"]')?.setAttribute('hidden','');
   }
 } else if (!window.documentPictureInPicture?.requestWindow) {

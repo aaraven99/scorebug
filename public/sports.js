@@ -34,6 +34,8 @@ export const LEAGUES = Object.freeze([
   league('ncaavb', "Women's college volleyball", 'volleyball', 'volleyball/womens-college-volleyball'),
   league('ncaamvb', "Men's college volleyball", 'volleyball', 'volleyball/mens-college-volleyball'),
 ]);
+export const SUPPORTED_LEAGUES = Object.freeze(LEAGUES.filter(entry => ['nfl', 'nba'].includes(entry.id)));
+export function getSupportedLeague(id) { return SUPPORTED_LEAGUES.find(entry => entry.id === id) || null; }
 const groupedLeagues = Object.freeze([
   Object.freeze({ id: 'leagues', label: 'Leagues & competitions', leagues: Object.freeze(LEAGUES.filter(entry => entry.group === 'leagues')) }),
   Object.freeze({ id: 'college', label: 'College sports', leagues: Object.freeze(LEAGUES.filter(entry => entry.group === 'college')) }),

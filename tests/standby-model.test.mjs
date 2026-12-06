@@ -17,17 +17,17 @@ test('first use reads the selected main game without writing or sharing the main
   const main=JSON.stringify({...nba,favorites:[{leagueId:'nfl',teamId:'3'}],favoriteStyleIds:['nfl-blades']});
   const store=storage({'scorebug.preferences.v2':main}); const state=readStandbyState(store);
   assert.deepEqual(state.slots[0],nba); assert.equal(store.values.size,1);
-  state.slots[0].leagueId='cfb';state.slots[0].gameId='cfb:401002';saveStandbyState(store,state);
+  state.slots[0].leagueId='nfl';state.slots[0].gameId='401002';saveStandbyState(store,state);
   assert.equal(store.getItem('scorebug.preferences.v2'),main);assert.ok(store.getItem(STANDBY_STORAGE_KEY));
-  assert.equal(readStandbyState(store).slots[0].leagueId,'cfb');
+  assert.equal(readStandbyState(store).slots[0].leagueId,'nfl');
 });
 
 test('an explicit entry URL changes only the first card and validates every query value', () => {
   const original=normalizeStandbyState({slots:[nba,{...nba,id:'slot-b',gameId:'nba:401002'}]});
-  const next=seedStandbyFromURL(original,'/standby.html?league=cfb&game=cfb:401900&date=20261128&style=nfl-cbs-eyebar');
-  assert.equal(next.slots[0].leagueId,'cfb');assert.equal(next.slots[0].gameId,'cfb:401900');assert.equal(next.slots[0].styleId,'nfl-cbs-eyebar');assert.equal(next.slots[0].date,'20261128');
+  const next=seedStandbyFromURL(original,'/standby.html?league=nfl&game=401900&date=20261128&style=nfl-cbs-eyebar');
+  assert.equal(next.slots[0].leagueId,'nfl');assert.equal(next.slots[0].gameId,'401900');assert.equal(next.slots[0].styleId,'nfl-blades');assert.equal(next.slots[0].date,'20261128');
   assert.deepEqual(next.slots[1],original.slots[1]);assert.equal(original.slots[0].leagueId,'nba');
-  const invalid=seedStandbyFromURL(original,'/standby.html?league=cfb&game=nba:401900&style=missing&date=20260230');
+  const invalid=seedStandbyFromURL(original,'/standby.html?league=nfl&game=nba:401900&style=missing&date=20260230');
   assert.equal(invalid.slots[0].gameId,null);assert.equal(invalid.slots[0].date,null);assert.equal(invalid.slots[0].styleId,'nfl-blades');
 });
 
@@ -55,4 +55,18 @@ test('blocked or malformed storage leaves a usable session layout without throwi
   const blocked={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}};
   assert.equal(readStandbyState(blocked).slots.length,1);assert.equal(saveStandbyState(blocked,{}),false);assert.equal(saveStandbyState(undefined,{}),false);
   const corrupt=storage({[STANDBY_STORAGE_KEY]:'{broken','scorebug.preferences.v2':JSON.stringify(nba)});assert.deepEqual(readStandbyState(corrupt).slots[0],nba);
+});
+
+test('Multiview adds distinct pinned games without replacing an existing board', () => {
+  const original = normalizeStandbyState({ slots: [{ ...nba, leagueId:'mlb', gameId:'mlb:401001' }, nba], dimmed: true });
+  const nflLink = '/standby.html?add=1&league=nfl&game=401001';
+  const next = seedStandbyFromURL(original, nflLink);
+  assert.deepEqual(next.slots[0], nba);
+  assert.deepEqual(next.slots.map(slot => [slot.leagueId, slot.gameId]), [['nba', 'nba:401001'], ['nfl', '401001']]);
+  assert.equal(next.dimmed, true);
+  assert.deepEqual(seedStandbyFromURL(next, nflLink), next);
+  assert.deepEqual(seedStandbyFromURL(next, '/standby.html?add=1&league=mlb&game=mlb:401002'), next);
+
+  const full = normalizeStandbyState({ slots: [...next.slots, {...nba, id:'slot-c'}, {...nba, id:'slot-d'}] });
+  assert.deepEqual(seedStandbyFromURL(full, '/standby.html?add=1&league=nba&game=nba:401002'), full);
 });

@@ -88,22 +88,22 @@ test('a forced retry supersedes a prior request and cached data survives a subse
   clock=20;await store.load('nfl');assert.match(store.get('nfl').error.message,/too long/);assert.equal(store.get('nfl').loading,false);assert.equal(store.get('nfl').teams[0].name,'Chicago Bears');store.stop();
 });
 
-test('Bears selected while watching F1 persist, deduplicate, reload and remove without changing the watched game', async () => {
+test('Bears selected while watching the NBA persist, deduplicate, reload and remove without changing the watched game', async () => {
   const originalStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),originalLocation=Object.getOwnPropertyDescriptor(globalThis,'location');
   const memory=new Map();
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,String(value))}});
-  Object.defineProperty(globalThis,'location',{configurable:true,value:{search:'?league=f1&game=f1:401839142'}});
+  Object.defineProperty(globalThis,'location',{configurable:true,value:{search:'?league=nba&game=nba:401839142'}});
   try{
     const client=await import('../public/score-client.js?favorite-search-add');await client.initializePreferences();
     const selected=searchFavoriteTeams(FAVORITE_TEAM_INDEX,'ChicagoBears',{preferredLeagueId:client.getPreferences().leagueId}).enterTeam;
     const item=favoriteFromTeam(selected);await client.updatePreferences({favorites:[item,item]});
-    assert.equal(client.getPreferences().favorites.length,1);assert.equal(client.getPreferences().favorites[0].leagueId,'nfl');assert.equal(client.getPreferences().leagueId,'f1');assert.equal(client.getPreferences().gameId,'f1:401839142');
+    assert.equal(client.getPreferences().favorites.length,1);assert.equal(client.getPreferences().favorites[0].leagueId,'nfl');assert.equal(client.getPreferences().leagueId,'nba');assert.equal(client.getPreferences().gameId,'nba:401839142');
     const reload=await import('../public/score-client.js?favorite-search-reload');await reload.initializePreferences();
-    assert.equal(reload.getPreferences().favorites[0].teamId,'3');assert.equal(reload.getPreferences().leagueId,'f1');
+    assert.equal(reload.getPreferences().favorites[0].teamId,'3');assert.equal(reload.getPreferences().leagueId,'nba');
     const fixture={leagueId:'nfl',id:'123',away:{id:'3'},home:{id:'8'}};
     assert.equal(matchesFavorite(fixture,reload.getPreferences().favorites),true);assert.equal(normalizeFavorites(reload.getPreferences().favorites).length,1);
     await reload.updatePreferences({favorites:reload.getPreferences().favorites.filter(favorite=>favorite.teamId!=='3')});
-    const removed=await import('../public/score-client.js?favorite-search-removed');await removed.initializePreferences();assert.deepEqual(removed.getPreferences().favorites,[]);assert.equal(removed.getPreferences().gameId,'f1:401839142');
+    const removed=await import('../public/score-client.js?favorite-search-removed');await removed.initializePreferences();assert.deepEqual(removed.getPreferences().favorites,[]);assert.equal(removed.getPreferences().gameId,'nba:401839142');
   }finally{
     if(originalStorage)Object.defineProperty(globalThis,'localStorage',originalStorage);else delete globalThis.localStorage;
     if(originalLocation)Object.defineProperty(globalThis,'location',originalLocation);else delete globalThis.location;

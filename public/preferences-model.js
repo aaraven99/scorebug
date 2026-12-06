@@ -1,10 +1,10 @@
-import { SCOREBUG_STYLES } from './scorebug-styles.js';
-import { LEAGUES, getLeague } from './sports.js';
+import { DEFAULT_STYLE, SUPPORTED_SCOREBUG_STYLES } from './scorebug-styles.js';
+import { SUPPORTED_LEAGUES, getSupportedLeague } from './sports.js';
 
 const ID = /^(?:\d{1,15}|(?:thescore|fox)-\d{1,15}|[a-z][a-z0-9.-]{0,39}:[a-zA-Z0-9_-]{1,48})$/;
 const LEAGUE = /^[a-z][a-z0-9.-]{0,39}$/;
 const STYLE = /^[a-z][a-z0-9-]{0,79}$/;
-const STYLE_IDS = new Set(SCOREBUG_STYLES.map(style => style.id));
+const STYLE_IDS = new Set(SUPPORTED_SCOREBUG_STYLES.map(style => style.id));
 const shortText = (value, length = 100) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, length) : '';
 export const DEFAULT_LEAGUE_ID = 'nfl';
 export const DEFAULT_RACING_ROWS = 6;
@@ -55,21 +55,21 @@ export function normalizeFavoriteStyleIds(value) {
 export function normalizeFavoriteLeagueIds(value) {
   const result = [], seen = new Set();
   for (const id of Array.isArray(value) ? value : []) {
-    if (typeof id !== 'string' || !getLeague(id) || seen.has(id)) continue;
+    if (typeof id !== 'string' || !getSupportedLeague(id) || seen.has(id)) continue;
     seen.add(id); result.push(id);
-    if (result.length === LEAGUES.length) break;
+    if (result.length === SUPPORTED_LEAGUES.length) break;
   }
   return result;
 }
 export function normalizePreferencePatch(patch = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return {};
   const result = {};
-  if (Object.hasOwn(patch, 'leagueId') && validLeagueId(patch.leagueId)) result.leagueId = patch.leagueId;
-  if (Object.hasOwn(patch, 'styleId') && typeof patch.styleId === 'string' && STYLE.test(patch.styleId)) result.styleId = patch.styleId;
-  if (Object.hasOwn(patch, 'favorites')) result.favorites = normalizeFavorites(patch.favorites);
+  if (Object.hasOwn(patch, 'leagueId') && validLeagueId(patch.leagueId)) result.leagueId = getSupportedLeague(patch.leagueId)?.id || DEFAULT_LEAGUE_ID;
+  if (Object.hasOwn(patch, 'styleId') && typeof patch.styleId === 'string' && STYLE.test(patch.styleId)) result.styleId = DEFAULT_STYLE;
+  if (Object.hasOwn(patch, 'favorites')) result.favorites = normalizeFavorites(patch.favorites).filter(item => getSupportedLeague(item.leagueId));
   if (Object.hasOwn(patch, 'favoriteStyleIds')) result.favoriteStyleIds = normalizeFavoriteStyleIds(patch.favoriteStyleIds);
   if (Object.hasOwn(patch, 'favoriteLeagueIds')) result.favoriteLeagueIds = normalizeFavoriteLeagueIds(patch.favoriteLeagueIds);
-  if (Object.hasOwn(patch, 'gameId')) result.gameId = supportedGameId(patch.gameId) ? patch.gameId : null;
+  if (Object.hasOwn(patch, 'gameId')) result.gameId = supportedGameId(patch.gameId) && getSupportedLeague(leagueOfId(patch.gameId)) && (!result.leagueId || patch.leagueId === leagueOfId(patch.gameId)) ? patch.gameId : null;
   if (Object.hasOwn(patch, 'date')) result.date = validDate(patch.date) ? patch.date : null;
   if (Object.hasOwn(patch, 'team')) result.team = typeof patch.team === 'string' && /^[A-Z]{2,4}$/.test(patch.team) ? patch.team : null;
   if (typeof patch.scale === 'number' && Number.isFinite(patch.scale)) result.scale = Math.min(1.8, Math.max(0.65, patch.scale));

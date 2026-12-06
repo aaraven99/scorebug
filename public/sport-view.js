@@ -4,10 +4,10 @@ import { escapeHTML as e } from './game-view.js';
 const list=value=>Array.isArray(value)?value:[];
 const show=value=>value==null||value===''?'—':e(value);
 export function periodHeading(game){return ({baseball:'By inning',tennis:'By set',volleyball:'By set',soccer:'By half',hockey:'By period',racing:'Session',golf:'Tournament'})[sportFor(game)]||(game?.leagueId==='cbb'?'By half':'By quarter');}
-export function renderSportSurface(game){
+export function renderSportSurface(game, options){
   if(!game)return '<p class="empty-note">Choose an event to see its current situation.</p>';
   const sport=sportFor(game),s=game.situation||{};
-  if(sport==='football')return renderField(game);
+  if(sport==='football')return renderField(game, options);
   if(sport==='baseball'){
     const bases=[['first',100,78,s.onFirst],['second',60,38,s.onSecond],['third',20,78,s.onThird]];
     const known=bases.some(([,x,y,value])=>typeof value==='boolean');

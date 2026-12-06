@@ -77,7 +77,7 @@ let quitting = false;
 let quitCleanupDone = false;
 let updates = null;
 let smokeExitCode = 0;
-let scorebugDimensions, getLeague, normalizePreferencePatch, leagueOfId, isScorebugStyle;
+let scorebugDimensions, getLeague, normalizePreferencePatch, leagueOfId;
 
 app.setName('Scorebug');
 if (SMOKE_TEST) {
@@ -98,12 +98,22 @@ function orientationForAnchor(anchor) {
   return anchor === 'middle-left' || anchor === 'middle-right' ? 'vertical' : 'horizontal';
 }
 
+function supportedNativePreferences(clean) {
+  const normalized = normalizePreferencePatch?.(clean);
+  if (!normalized) return clean;
+  for (const key of ['leagueId', 'styleId', 'gameId']) {
+    if (Object.hasOwn(normalized, key)) clean[key] = normalized[key];
+  }
+  if (clean.favorites) clean.favorites = clean.favorites.filter(item => getLeague(item.leagueId));
+  return clean;
+}
+
 function readPreferences() {
   preferencesPath = path.join(app.getPath('userData'), 'preferences.json');
   try {
     if (fs.statSync(preferencesPath).size > 64 * 1024) return;
     const saved = JSON.parse(fs.readFileSync(preferencesPath, 'utf8'));
-    preferences = { ...DEFAULTS, ...cleanSavedPreferences(saved) };
+    preferences = { ...DEFAULTS, ...supportedNativePreferences(cleanSavedPreferences(saved)) };
     preferences.orientation = preferences.anchor ? orientationForAnchor(preferences.anchor) : saved.orientation === 'vertical' ? 'vertical' : 'horizontal';
     preferences.contentAlignment = contentAlignmentForAnchor(preferences.anchor, saved.contentAlignment);
     if (saved.bounds && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(saved.bounds[key]))) {
@@ -175,7 +185,7 @@ function placeWidget(forceDisplay) {
 }
 
 function setPreferences(patch) {
-  const clean = cleanPatch(patch);
+  const clean = supportedNativePreferences(cleanPatch(patch));
   const needsPosition = ['scale', 'anchor', 'racingRows', 'leagueId', 'styleId'].some(key => Object.hasOwn(clean, key));
   const leagueChanged = clean.leagueId !== undefined && clean.leagueId !== preferences.leagueId;
   const styleChanged = clean.styleId !== undefined && clean.styleId !== preferences.styleId;
@@ -731,7 +741,6 @@ function applyGameCenterContext(destination) {
   }
   if (/^\d{1,2}$/.test(params.get('rows') || '')) raw.racingRows = Number(params.get('rows'));
   const patch = normalizePreferencePatch(raw);
-  if (patch.styleId && !isScorebugStyle(patch.styleId)) delete patch.styleId;
   if (patch.styleId) patch.styleAuto = false;
   if (patch.gameId) {
     patch.leagueId ||= leagueOfId(patch.gameId);
@@ -1021,10 +1030,10 @@ function showStartupError(error) {
 
 async function start() {
   const appRoot = app.isPackaged ? path.join(process.resourcesPath, 'scorebug') : path.resolve(__dirname, '..');
-  const { SCOREBUG_STYLES, isScorebugStyle: knownStyle } = await import(pathToFileURL(path.join(appRoot, 'public', 'scorebug-styles.js')).href);
-  isScorebugStyle = knownStyle;
+  const { SUPPORTED_SCOREBUG_STYLES } = await import(pathToFileURL(path.join(appRoot, 'public', 'scorebug-styles.js')).href);
   ({ normalizePreferencePatch, leagueOfId } = await import(pathToFileURL(path.join(appRoot, 'public', 'preferences-model.js')).href));
-  setFavoriteStyleCatalog(SCOREBUG_STYLES);
+  setFavoriteStyleCatalog(SUPPORTED_SCOREBUG_STYLES);
+  ({ getSupportedLeague: getLeague } = await import(pathToFileURL(path.join(appRoot, 'public', 'sports.js')).href));
   readPreferences();
   updates = new UpdateController({
     currentVersion: app.getVersion(),
@@ -1044,7 +1053,6 @@ async function start() {
     onRestartCancelled: () => { if (!quitCleanupDone) quitting = false; }
   });
   ({ scorebugDimensions } = await import(pathToFileURL(path.join(appRoot, 'public', 'scorebug-layout.js')).href));
-  ({ getLeague } = await import(pathToFileURL(path.join(appRoot, 'public', 'sports.js')).href));
   const { createScorebugServer } = await import(pathToFileURL(path.join(appRoot, 'server.mjs')).href);
   httpServer = createScorebugServer();
   await new Promise((resolve, reject) => {

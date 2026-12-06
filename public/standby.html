@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Scorebug">
-  <meta name="description" content="Keep up to four live games in view on your phone. A quiet, full-screen scoreboard for your desk or bedside.">
-  <title>Standby — Scorebug</title>
+  <meta name="description" content="Follow up to four NFL and NBA games together with live Blades scorebugs.">
+  <title>Multiview — Scorebug</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/app-icon.png">
   <link rel="manifest" href="/standby.webmanifest">
@@ -19,9 +19,10 @@
 <body data-controls="visible">
   <div class="standby-shell">
     <header class="standby-header">
-      <a class="standby-brand" href="/" aria-label="Back to Scorebug"><img src="/favicon.svg" width="27" height="27" alt=""><span>Scorebug <strong>Standby</strong></span></a>
-      <div class="standby-header-actions"><button id="standby-add" type="button">Add game <span aria-hidden="true">+</span></button><button id="standby-controls-toggle" type="button" aria-pressed="false" aria-label="Hide Standby controls">Hide controls</button></div>
+      <a class="standby-brand" href="/" aria-label="Back to Scorebug"><img src="/favicon.svg" width="27" height="27" alt=""><span>Scorebug <strong>Multiview</strong></span></a>
+      <div class="standby-header-actions"><button id="standby-add" type="button">Add game <span aria-hidden="true">+</span></button><button id="standby-controls-toggle" type="button" aria-pressed="false" aria-label="Hide Multiview controls">Hide controls</button></div>
     </header>
+    <p id="standby-add-status" class="standby-notice" role="status" hidden></p>
     <main id="standby-grid" class="standby-grid" data-count="1" aria-label="Your games"></main>
     <footer class="standby-toolbar" id="standby-toolbar">
       <div class="standby-screen-controls">
@@ -32,7 +33,7 @@
       </div>
       <div class="standby-status-row"><span id="standby-awake-status" role="status">Screen may sleep.</span><span id="standby-screen-status" role="status">Keep this page open for live scores.</span><button id="standby-help-toggle" class="standby-text-button" type="button" aria-expanded="false" aria-controls="standby-help">Phone tips</button></div>
       <p id="standby-storage-status" class="standby-notice" role="status" hidden></p>
-      <div id="standby-help" class="standby-help" hidden><p>Turn your phone sideways for a wider view. Add up to four games; each has its own league, game, and style.</p><p>On iPhone, open this page in Safari and choose <strong>Share → Add to Home Screen</strong> for an app-style view. Keep the page open and your phone unlocked. This is a browser display, not an iOS Lock Screen widget.</p><p>Keep screen awake works when your browser allows it. Scores check about every two seconds while this page is visible; feeds can still lag. A delayed badge means the score is the last confirmed update.</p></div>
+      <div id="standby-help" class="standby-help" hidden><p>Turn your phone sideways for a wider view. Add up to four games; each has its own league and game.</p><p>On iPhone, open this page in Safari and choose <strong>Share → Add to Home Screen</strong> for an app-style view. Keep the page open and your phone unlocked. This is a browser display, not an iOS Lock Screen widget.</p><p>Keep screen awake works when your browser allows it. Scores check about every two seconds while this page is visible; feeds can still lag. A delayed badge means the score is the last confirmed update.</p></div>
     </footer>
   </div>
   <button id="standby-reveal" class="standby-reveal" type="button" hidden>Show controls</button>

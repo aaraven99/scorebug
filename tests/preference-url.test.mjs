@@ -13,10 +13,10 @@ test('legacy browser styles migrate to a saved choice while new profiles and exp
     const cases=[
       [null,true,'nfl-blades'],[{},true,'nfl-blades'],[{scale:.8},true,'nfl-blades'],
       [{styleId:'nfl-blades'},false,'nfl-blades'],
-      [{leagueId:'nba',styleId:'nfl-cbs-eyebar'},false,'nfl-cbs-eyebar'],
-      [{leagueId:'f1',styleId:'f1-rounded-tower'},false,'f1-rounded-tower'],
-      [{styleId:'nfl-cbs-eyebar',styleAuto:true},true,'nfl-cbs-eyebar'],
-      [{styleId:'nfl-cbs-eyebar',styleAuto:false},false,'nfl-cbs-eyebar'],
+      [{leagueId:'nba',styleId:'nfl-cbs-eyebar'},false,'nfl-blades'],
+      [{leagueId:'f1',styleId:'f1-rounded-tower'},false,'nfl-blades'],
+      [{styleId:'nfl-cbs-eyebar',styleAuto:true},true,'nfl-blades'],
+      [{styleId:'nfl-cbs-eyebar',styleAuto:false},false,'nfl-blades'],
       [{styleId:'bad/style'},true,'nfl-blades'],
     ];
     for(const [index,[saved,automatic,styleId]] of cases.entries()){
@@ -38,7 +38,7 @@ test('legacy browser styles migrate to a saved choice while new profiles and exp
   }
 });
 
-test('a changed cross-sport style replaces an old pop-out URL and survives reload', async () => {
+test('a retired style in a pop-out or shared link falls back to Blades', async () => {
   const originals=Object.fromEntries(['localStorage','location','history'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   const memory=new Map();let url=new URL('https://scorebug.test/widget.html?league=nba&style=nba-nbc-pods&rows=6');
   Object.defineProperties(globalThis,{
@@ -50,18 +50,19 @@ test('a changed cross-sport style replaces an old pop-out URL and survives reloa
     const client=await import('../public/score-client.js?style-url-initial');
     await client.initializePreferences();
     await client.updatePreferences({styleId:'nfl-blades',styleAuto:false,racingRows:22});
+    await new Promise(resolve=>setTimeout(resolve,300));
     assert.equal(url.searchParams.get('style'),'nfl-blades');assert.equal(url.searchParams.get('rows'),'22');
     const reloaded=await import('../public/score-client.js?style-url-reload');
     await reloaded.initializePreferences();
     assert.equal(reloaded.getPreferences().leagueId,'nba');assert.equal(reloaded.getPreferences().styleId,'nfl-blades');
     assert.equal(reloaded.getPreferences().styleAuto,false);assert.equal(reloaded.getPreferences().racingRows,22);
     await reloaded.updatePreferences({leagueId:'f1',gameId:null});
-    assert.equal(url.searchParams.get('league'),'f1');assert.equal(reloaded.getPreferences().styleId,'nfl-blades');
+    assert.equal(url.searchParams.get('league'),'nfl');assert.equal(reloaded.getPreferences().styleId,'nfl-blades');
     const secondReload=await import('../public/score-client.js?style-url-f1-reload');
-    await secondReload.initializePreferences();assert.equal(secondReload.getPreferences().leagueId,'f1');assert.equal(secondReload.getPreferences().styleId,'nfl-blades');
+    await secondReload.initializePreferences();assert.equal(secondReload.getPreferences().leagueId,'nfl');assert.equal(secondReload.getPreferences().styleId,'nfl-blades');
     url=new URL('https://scorebug.test/?league=nba&style=nfl-cbs-eyebar&rows=20');
     const sharedLink=await import('../public/score-client.js?style-url-explicit-link');await sharedLink.initializePreferences();
-    assert.equal(sharedLink.getPreferences().styleId,'nfl-cbs-eyebar');assert.equal(sharedLink.getPreferences().styleAuto,false);assert.equal(sharedLink.getPreferences().racingRows,20);
+    assert.equal(sharedLink.getPreferences().styleId,'nfl-blades');assert.equal(sharedLink.getPreferences().racingRows,20);
   }finally {
     for(const [key,descriptor] of Object.entries(originals))if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
   }

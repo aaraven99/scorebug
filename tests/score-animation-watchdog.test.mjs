@@ -25,7 +25,7 @@ function harness() {
   const controller=createScoreAnimations(host),game={id:'401700000',leagueId:'nfl',sport:'football'},event={kind:'touchdown',title:'TOUCHDOWN'};
   controller.demo(event,game);const overlay=host.children[0];
   const advance=duration=>{const until=now+duration;for(;;){const next=[...timers].filter(([,timer])=>timer.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;const[id,timer]=next;now=timer.at;timers.delete(id);timer.callback();}now=until;};
-  return{controller,overlay,host,document,timers,game,event,advance,set reduced(value){reduced=value;}};
+  return{controller,overlay,host,document,window,timers,game,event,advance,set reduced(value){reduced=value;}};
 }
 
 test('a delayed CSS exit survives the old watchdog deadline and ends through its native event',()=>{
@@ -47,4 +47,26 @@ test('finished timelines get an event turn and stale watchdogs cannot hide the n
   h.overlay.animations=[finished];h.controller.demo({...h.event,kind:'field-goal',title:'FIELD GOAL'},h.game);h.advance(340);assert.equal(h.overlay.hidden,false);
   h.advance(80);assert.equal(h.overlay.hidden,true);h.advance(70);assert.equal(h.overlay.dataset.kind,'field-goal');assert.equal(h.overlay.hidden,false);assert.equal(h.timers.size,1,'Only the new notice hold timer remains');
   h.advance(100);assert.equal(h.overlay.dataset.kind,'field-goal');h.controller.clear();h.overlay.animations=[];h.advance(340);assert.equal(h.overlay.hidden,true);assert.equal(h.timers.size,0);
+});
+
+
+test('a finished animation has a rendering update to dispatch animationend before cleanup', () => {
+  const h = harness();
+  const frames = new Map();
+  let frameId = 0;
+  h.window.requestAnimationFrame = callback => { frames.set(++frameId, callback); return frameId; };
+  h.window.cancelAnimationFrame = id => frames.delete(id);
+  h.overlay.animations = [{ animationName: 'score-exit', playState: 'finished' }];
+  h.controller.clearDemo();
+  h.advance(600);
+  assert.equal(h.overlay.hidden, false, 'A delayed frame does not lose the native animation event');
+  assert.equal(frames.size, 1);
+
+  const [id, callback] = frames.entries().next().value;
+  frames.delete(id);
+  callback();
+  h.overlay.dispatch('animationend', { animationName: 'score-exit' });
+  assert.equal(h.overlay.hidden, true);
+  assert.equal(frames.size, 0);
+  assert.equal(h.timers.size, 0);
 });

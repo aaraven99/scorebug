@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fieldSituation, renderField } from '../public/field.js';
+import { fieldSituation, gameSurfaceColor, renderField } from '../public/field.js';
 
 function game(overrides = {}) {
   return {
@@ -113,4 +113,17 @@ test('field rendering labels the diagram as a schematic and escapes team labels 
   assert.match(html, /DET&lt;\/text&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>|<svg onload=|onload="alert/);
   assert.equal((html.match(/<svg\b/g) || []).length, 1);
+});
+
+test('the Game Center field follows confirmed possession and uses the home color as a fallback', () => {
+  const input = game();
+  input.away.color = '#004d5e';
+  input.home.color = '#ff8000';
+  input.possessionTeamId = input.away.id;
+  assert.equal(gameSurfaceColor(input), '#004d5e');
+  assert.match(renderField(input), /fill="#004d5e"/);
+  assert.equal(gameSurfaceColor(input, { stale: true }), '#804000');
+  assert.equal(gameSurfaceColor({ ...input, phase: 'halftime' }), '#804000');
+  assert.equal(gameSurfaceColor({ ...input, possessionTeamId: null }), '#804000');
+  assert.equal(gameSurfaceColor({ ...input, possessionTeamId: input.home.id }), '#804000');
 });

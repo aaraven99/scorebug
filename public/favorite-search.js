@@ -77,7 +77,8 @@ function defaultStorage() { try { return globalThis.localStorage || null; } catc
 
 /** One queue for all sports. Typing searches memory; it never issues requests. */
 export function createFavoriteDirectoryStore({ fetcher = globalThis.fetch, now = Date.now, timeoutMs = 22000, cacheTtlMs = 900000,
-  concurrency = 3, storage = defaultStorage(), onChange = () => {} } = {}) {
+  concurrency = 3, storage = defaultStorage(), onChange = () => {}, leagues = LEAGUES } = {}) {
+  const supported = new Set(leagues.map(league => league.id));
   const values = new Map(), pending = new Map(), active = new Set(), queue = [];
   const maximum = Math.max(1, Math.min(6, Math.floor(Number(concurrency)) || 3));
   let paused = false, mergedTeams = null, persistTimer = null;
@@ -85,8 +86,8 @@ export function createFavoriteDirectoryStore({ fetcher = globalThis.fetch, now =
   try {
     const raw = storage?.getItem(DIRECTORY_CACHE_KEY);
     const cached = raw && raw.length <= MAX_CACHE_BYTES ? JSON.parse(raw) : null;
-    if (cached?.version === 1 && Array.isArray(cached.leagues)) for (const entry of cached.leagues.slice(0, LEAGUES.length)) {
-      if (!getLeague(entry.leagueId) || !Number.isFinite(entry.loadedAt) || entry.loadedAt > now() + 60000 || now() - entry.loadedAt > MAX_CACHE_AGE
+    if (cached?.version === 1 && Array.isArray(cached.leagues)) for (const entry of cached.leagues) {
+      if (!supported.has(entry.leagueId) || !Number.isFinite(entry.loadedAt) || entry.loadedAt > now() + 60000 || now() - entry.loadedAt > MAX_CACHE_AGE
         || !Array.isArray(entry.teams) || entry.teams.length > MAX_DIRECTORY_TEAMS || entry.teams.some(team => !validTeam(team, entry.leagueId))) continue;
       values.set(entry.leagueId, { ...get(entry.leagueId), teams: mergeFavoriteTeams(entry.teams.map(compactTeam)), loadedAt: entry.loadedAt,
         fetchedAt: text(entry.fetchedAt, 40), fromCache: true, stale: Boolean(entry.stale), coverage: directoryCoverage(entry.leagueId, entry.coverage) });
@@ -154,7 +155,7 @@ export function createFavoriteDirectoryStore({ fetcher = globalThis.fetch, now =
     }
   }
   function load(id, { force = false, priority = false } = {}) {
-    if (!getLeague(id)) return Promise.reject(new Error('Choose a supported league.'));
+    if (!supported.has(id)) return Promise.reject(new Error('Choose a supported league.'));
     if (pending.has(id) && !force) {
       const request = pending.get(id), index = queue.indexOf(request);
       if (priority && index > 0) { queue.splice(index, 1); queue.unshift(request); }
@@ -170,11 +171,11 @@ export function createFavoriteDirectoryStore({ fetcher = globalThis.fetch, now =
     changed(id, { queued: true, loading: false, error: null }); pump(); return request.promise;
   }
   function loadAll({ priorityId, retryOnly = false } = {}) {
-    const ids = LEAGUES.map(league => league.id).sort((a, b) => Number(b === priorityId) - Number(a === priorityId));
+    const ids = leagues.map(league => league.id).sort((a, b) => Number(b === priorityId) - Number(a === priorityId));
     return Promise.all(ids.filter(id => !retryOnly || get(id).error || get(id).coverage?.retryable || get(id).loadedAt === null).map(id => load(id, { force: Boolean(get(id).error || get(id).coverage?.retryable), priority: id === priorityId })));
   }
-  function progress(ids = LEAGUES.map(league => league.id)) {
-    const leagues = ids.filter(id => getLeague(id)).map(id => get(id));
+  function progress(ids = [...supported]) {
+    const leagues = ids.filter(id => supported.has(id)).map(id => get(id));
     return { leagues, total: leagues.length, loaded: leagues.filter(value => value.loadedAt !== null).length,
       loading: leagues.filter(value => value.loading).length, queued: leagues.filter(value => value.queued).length,
       failed: leagues.filter(value => value.error).length, missing: leagues.filter(value => value.loadedAt === null).length,
@@ -183,7 +184,7 @@ export function createFavoriteDirectoryStore({ fetcher = globalThis.fetch, now =
       stale: leagues.filter(value => value.loadedAt !== null && (value.stale || value.error || now() - value.loadedAt >= cacheTtlMs)).length };
   }
   return { get, load, loadAll, progress,
-    teams() { return mergedTeams ||= mergeFavoriteTeams(FAVORITE_TEAM_INDEX, ...[...values.values()].map(value => value.teams)); },
+    teams() { return mergedTeams ||= mergeFavoriteTeams(FAVORITE_TEAM_INDEX.filter(team => supported.has(team.leagueId)), ...[...values.values()].map(value => value.teams)); },
     retain(ids) { const keep = new Set(ids); for (const id of pending.keys()) if (!keep.has(id)) cancel(id); pump(); },
     stop() { paused = true; for (const id of pending.keys()) cancel(id); persist(); },
   };

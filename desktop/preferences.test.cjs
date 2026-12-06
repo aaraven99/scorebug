@@ -19,13 +19,13 @@ test('cross-sport selections, style and favorites survive desktop validation wit
   assert.equal(cleanPatch({ gameId: null, team: null }).gameId, null);
 });
 
-test('F1 driver count and an explicitly selected style survive native validation and saved JSON restoration', async () => {
+test('Legacy desktop data retains row preferences and falls back to NFL and Blades', async () => {
   const { normalizePreferencePatch } = await import('../public/preferences-model.js');
   for (const racingRows of [3,6,20,22,40,60]) for (const styleAuto of [false,true]) {
     const patch = {leagueId:'f1',gameId:'f1:401000001',styleId:'f1-rounded-tower',racingRows,styleAuto};
     const saved = JSON.parse(JSON.stringify(cleanPatch(patch)));
     assert.deepEqual(cleanPatch(saved), patch);
-    assert.deepEqual(normalizePreferencePatch(saved), patch);
+    assert.deepEqual(normalizePreferencePatch(saved), {...patch, leagueId:'nfl',gameId:null,styleId:'nfl-blades'});
   }
   for (const [value,expected] of [[0,3],[2,3],[8.8,9],[1000,60]]) {
     assert.equal(cleanPatch({racingRows:value}).racingRows, expected);
@@ -52,11 +52,11 @@ test('upgrading saved desktop styles preserves the choice without changing new-p
 });
 
 test('favorite styles validate against the shared catalog and survive native saved-setting round trips', async () => {
-  const { SCOREBUG_STYLES } = await import('../public/scorebug-styles.js');
+  const { SUPPORTED_SCOREBUG_STYLES: SCOREBUG_STYLES } = await import('../public/scorebug-styles.js');
   const { normalizeFavoriteStyleIds } = await import('../public/preferences-model.js');
   setFavoriteStyleCatalog(SCOREBUG_STYLES);
   const all = SCOREBUG_STYLES.map(style => style.id);
-  assert.equal(all.length,84);
+  assert.deepEqual(all,['nfl-blades']);
   for (const input of [[], ['nfl-blades','nba-nbc-pods','nfl-blades','unknown',null,12], [...all,...all]]) {
     assert.deepEqual(cleanFavoriteStyleIds(input),normalizeFavoriteStyleIds(input));
     assert.ok(cleanFavoriteStyleIds(input).length<=all.length);

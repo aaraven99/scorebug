@@ -1,5 +1,5 @@
-import { getLeague, normalizeLeague } from './sports.js';
-import { defaultStyleForSport, isScorebugStyle } from './scorebug-styles.js';
+import { getSupportedLeague as getLeague, DEFAULT_LEAGUE } from './sports.js';
+import { DEFAULT_STYLE } from './scorebug-styles.js';
 import { supportedGameId, leagueOfId, validDate, normalizeRacingRows } from './preferences-model.js';
 import { saveUserState } from './user-state-storage.js';
 
@@ -7,19 +7,23 @@ export const STANDBY_STORAGE_KEY = 'scorebug.standby.v1';
 export const MAX_STANDBY_SLOTS = 4;
 
 export function normalizeStandbySlot(value = {}, index = 0) {
-  const leagueId = normalizeLeague(value?.leagueId);
+  const leagueId = getLeague(value?.leagueId)?.id || DEFAULT_LEAGUE;
   return {
     id: typeof value?.id === 'string' && /^slot-[a-z0-9-]{1,48}$/.test(value.id) ? value.id : `slot-${index + 1}`,
     leagueId,
     gameId: supportedGameId(value?.gameId) && leagueOfId(value.gameId) === leagueId ? value.gameId : null,
     date: validDate(value?.date) ? value.date : null,
-    styleId: isScorebugStyle(value?.styleId) ? value.styleId : defaultStyleForSport(getLeague(leagueId)?.sport),
+    styleId: DEFAULT_STYLE,
     racingRows: normalizeRacingRows(value?.racingRows),
   };
 }
 
 export function normalizeStandbyState(value) {
-  const slots = (Array.isArray(value?.slots) ? value.slots : []).filter(slot => slot && typeof slot === 'object' && !Array.isArray(slot)).slice(0, MAX_STANDBY_SLOTS).map(normalizeStandbySlot);
+  const savedSlots = Array.isArray(value?.slots) ? value.slots : [];
+  const slots = savedSlots
+    .filter(slot => slot && typeof slot === 'object' && !Array.isArray(slot) && (!slot.leagueId || getLeague(slot.leagueId)))
+    .slice(0, MAX_STANDBY_SLOTS)
+    .map(normalizeStandbySlot);
   if (!slots.length) slots.push(normalizeStandbySlot());
   const seen = new Set();
   slots.forEach((slot, index) => {
@@ -50,6 +54,20 @@ export function seedStandbyFromURL(state, input) {
   const result = normalizeStandbyState(state), url = new URL(input, 'https://scorebug.invalid/');
   const params = url.searchParams;
   if (!['league', 'game', 'style', 'date', 'rows'].some(key => params.has(key))) return result;
+  if (params.get('add') === '1') {
+    const leagueId = getLeague(params.get('league'))?.id;
+    const gameId = params.get('game');
+    if (!leagueId || !supportedGameId(gameId) || leagueOfId(gameId) !== leagueId) return result;
+    if (result.slots.length === MAX_STANDBY_SLOTS || result.slots.some(slot => slot.leagueId === leagueId && slot.gameId === gameId)) return result;
+    const first = result.slots[0];
+    const replaceAutomatic = result.slots.length === 1 && !first.gameId && !first.date;
+    const id = replaceAutomatic ? first.id : Array.from({ length: MAX_STANDBY_SLOTS }, (_, index) => `slot-${index + 1}`)
+      .find(candidate => !result.slots.some(slot => slot.id === candidate));
+    const slot = normalizeStandbySlot({ id, leagueId, gameId, date: params.get('date') });
+    if (replaceAutomatic) result.slots[0] = slot;
+    else result.slots.push(slot);
+    return result;
+  }
   const old = result.slots[0], requestedLeague = params.get('league');
   const requestedGame = params.get('game');
   const leagueId = getLeague(requestedLeague)?.id || (supportedGameId(requestedGame) && getLeague(leagueOfId(requestedGame))?.id) || old.leagueId;
@@ -59,7 +77,6 @@ export function seedStandbyFromURL(state, input) {
     leagueId,
     gameId: params.has('game') ? requestedGame : changed ? null : old.gameId,
     date: params.has('date') ? params.get('date') : changed ? null : old.date,
-    styleId: isScorebugStyle(params.get('style')) ? params.get('style') : changed ? defaultStyleForSport(getLeague(leagueId).sport) : old.styleId,
     racingRows: params.has('rows') && /^\d{1,2}$/.test(params.get('rows')) ? Number(params.get('rows')) : old.racingRows,
   });
   return result;
@@ -72,4 +89,11 @@ export function standbyGameURL(slot, game) {
   params.set('date', validDate(slot.date) ? slot.date : '');
   params.set('rows', String(slot.racingRows));
   return `/game.html?${params}`;
+}
+
+export function multiviewURL(preferences, game) {
+  if (!game) return '/standby.html';
+  const params = new URLSearchParams({ add: '1', league: preferences.leagueId, game: game.id });
+  if (preferences.date) params.set('date', preferences.date);
+  return `/standby.html?${params}`;
 }

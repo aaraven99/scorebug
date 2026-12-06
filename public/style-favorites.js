@@ -1,11 +1,11 @@
-import { SCOREBUG_STYLES, isScorebugStyle } from './scorebug-styles.js';
+import { SUPPORTED_SCOREBUG_STYLES as SCOREBUG_STYLES, DEFAULT_STYLE } from './scorebug-styles.js';
 import { normalizeFavoriteStyleIds } from './preferences-model.js';
 
 const sportNames = Object.freeze({ football: 'Football', basketball: 'Basketball', baseball: 'Baseball', hockey: 'Hockey', soccer: 'Soccer', racing: 'Racing', tennis: 'Tennis', cricket: 'Cricket', rugby: 'Rugby', golf: 'Golf', volleyball: 'Volleyball' });
 
 export function toggleFavoriteStyleIds(value, styleId) {
   const ids = normalizeFavoriteStyleIds(value);
-  if (!isScorebugStyle(styleId)) return ids;
+  if (styleId !== DEFAULT_STYLE) return ids;
   return ids.includes(styleId) ? ids.filter(id => id !== styleId) : [...ids, styleId];
 }
 
@@ -31,7 +31,7 @@ export function filterScorebugStyles({ favoriteStyleIds = [], favoritesOnly = fa
   const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return SCOREBUG_STYLES.filter(style => {
     if (favoritesOnly && !saved.has(style.id)) return false;
-    if (!allSports && style.sport !== sport) return false;
+    if (!allSports && !['football', 'basketball'].includes(sport)) return false;
     const text = `${style.name} ${style.sport} ${style.era} ${style.description}`.toLocaleLowerCase();
     return terms.every(term => text.includes(term));
   });

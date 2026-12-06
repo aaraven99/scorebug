@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const KEY='scorebug.preferences.v2',PENDING='scorebug.pending-url.v1:/game.html';
 const fields=['gameId','date','leagueId','styleId','racingRows'];
-const saved={gameId:null,date:null,leagueId:'nba',styleId:'nba-nbc-pods',racingRows:6,styleAuto:false,favorites:[]};
+const saved={gameId:null,date:null,leagueId:'nba',styleId:'nfl-blades',racingRows:6,styleAuto:false,favorites:[]};
 let sequence=0;
 function ownership(href){
   const context=new URL(href);for(const key of ['game','date','league','style','rows','team'])context.searchParams.delete(key);
@@ -50,7 +50,7 @@ test('a retained marker cannot discard the URL when the shared record is absent,
     const env=environment({record,blocked});
     try{
       const client=await env.client(),next=await client.initializePreferences();
-      assert.deepEqual([next.leagueId,next.styleId,next.racingRows,next.gameId,next.date],['nba','nfl-cbs-deconstructed',22,'nba:qa1','20261101'],name);
+      assert.deepEqual([next.leagueId,next.styleId,next.racingRows,next.gameId,next.date],['nba','nfl-blades',22,'nba:qa1','20261101'],name);
       assert.equal(env.url.searchParams.get('theme'),'dark',name);assert.equal(env.url.hash,'#stats',name);
       if(blocked)assert.equal(env.session.has(PENDING),false,'Unavailable persistence cannot claim reload ownership');
     }finally{env.restore();}
@@ -61,16 +61,16 @@ test('reload applies the latest shared record read after module startup without 
   const env=environment();
   try{
     env.records.set('scorebug.favorite-styles.v1','["nfl-blades"]');
-    const client=await env.client();assert.equal(client.getPreferences().styleId,'nba-nbc-pods');
-    const newer={...saved,styleId:'nfl-cbs-eyebar',gameId:null,date:null,racingRows:40,
+    const client=await env.client();assert.equal(client.getPreferences().styleId,'nfl-blades');
+    const newer={...saved,styleId:'nfl-blades',gameId:null,date:null,racingRows:40,
       favorites:[{leagueId:'nfl',teamId:'3',name:'Chicago Bears'}]};
     // Another tab writes C while this tab has only read B; its channel callback
     // has not run. Recovery must re-read C instead of matching an old snapshot.
     env.records.set(KEY,JSON.stringify(newer));const next=await client.initializePreferences();
-    assert.deepEqual([next.styleId,next.gameId,next.date,next.racingRows],['nfl-cbs-eyebar',null,null,40]);
+    assert.deepEqual([next.styleId,next.gameId,next.date,next.racingRows],['nfl-blades',null,null,40]);
     assert.equal(next.favorites[0].teamId,'3');assert.deepEqual(next.favoriteStyleIds,['nfl-blades']);
     assert.equal(env.writes.length,0,'Recovery and external reads must never re-persist a stale snapshot');
-    assert.equal(env.records.get(KEY),JSON.stringify(newer));assert.equal(env.url.searchParams.get('style'),'nfl-cbs-eyebar');
+    assert.equal(env.records.get(KEY),JSON.stringify(newer));assert.equal(env.url.searchParams.get('style'),'nfl-blades');
     assert.equal(env.url.searchParams.has('game'),false);assert.equal(env.url.searchParams.has('date'),false);
   }finally{env.restore();}
 });
@@ -80,13 +80,14 @@ test('a failed real preference save revokes reload ownership and leaves the sele
   try{
     env.type='navigate';const client=await env.client();await client.initializePreferences();
     assert.equal(env.session.has(PENDING),true);const previous=env.records.get(KEY);env.blockWrites=true;
-    await client.updatePreferences({styleId:'nfl-cbs-deconstructed',styleAuto:false},{updateURL:true});
-    assert.equal(client.getPreferences().styleId,'nfl-cbs-deconstructed');assert.equal(env.records.get(KEY),previous);
+    await client.updatePreferences({racingRows:22},{updateURL:true});
+    assert.equal(client.getPreferences().racingRows,22);assert.equal(env.records.get(KEY),previous);
     assert.equal(env.session.has(PENDING),false,'The actual failed save must revoke an older valid marker');
-    assert.equal(env.url.searchParams.get('style'),'nfl-cbs-deconstructed');
-    env.type='reload';const reloaded=await env.client();assert.equal((await reloaded.initializePreferences()).styleId,'nfl-cbs-deconstructed');
+    await new Promise(resolve=>setTimeout(resolve,300));
+    assert.equal(env.url.searchParams.get('rows'),'22');
+    env.type='reload';const reloaded=await env.client();assert.equal((await reloaded.initializePreferences()).racingRows,22);
     assert.equal(env.session.has(PENDING),false);env.blockWrites=false;
-    await reloaded.updatePreferences({styleId:'nfl-cbs-deconstructed'});
-    assert.equal(JSON.parse(env.records.get(KEY)).styleId,'nfl-cbs-deconstructed');assert.equal(env.session.has(PENDING),true);
+    await reloaded.updatePreferences({racingRows:22});
+    assert.equal(JSON.parse(env.records.get(KEY)).racingRows,22);assert.equal(env.session.has(PENDING),true);
   }finally{env.restore();}
 });

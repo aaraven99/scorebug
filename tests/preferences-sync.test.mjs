@@ -41,14 +41,14 @@ test('a legacy tab cannot erase migrated favorites, league, style or driver rows
     assert.equal(client.getPreferences().leagueId,'nba');assert.equal(client.getPreferences().styleAuto,false);
     assert.equal(client.getPreferences().favorites[0].teamId,'3');
     assert.equal(env.channels[0].name,KEY);assert.equal(env.memory.get(LEGACY_KEY),JSON.stringify(legacy));
-    await client.updatePreferences({leagueId:'f1',gameId:'f1:401000001',racingRows:22});
+    await client.updatePreferences({leagueId:'nfl',gameId:'401000001',racingRows:22});
     const saved=env.memory.get(KEY),count=env.writes.length;
     const oldWrite=JSON.stringify({...legacy,leagueId:'nfl',styleId:'nfl-blades',favorites:[]});
     env.memory.set(LEGACY_KEY,oldWrite);env.storage(LEGACY_KEY,oldWrite);
     assert.equal(env.memory.get(KEY),saved);assert.equal(env.writes.length,count);
     const reload=await env.client();
-    assert.equal(reload.getPreferences().leagueId,'f1');assert.equal(reload.getPreferences().gameId,'f1:401000001');
-    assert.equal(reload.getPreferences().styleId,'nfl-cbs-eyebar');assert.equal(reload.getPreferences().styleAuto,false);
+    assert.equal(reload.getPreferences().leagueId,'nfl');assert.equal(reload.getPreferences().gameId,'401000001');
+    assert.equal(reload.getPreferences().styleId,'nfl-blades');assert.equal(reload.getPreferences().styleAuto,false);
     assert.equal(reload.getPreferences().racingRows,22);assert.equal(reload.getPreferences().favorites[0].teamId,'3');
     assert.equal(env.writes.length,count,'loading an existing v2 record must not write it back');
   }finally{env.restore();}
@@ -67,14 +67,14 @@ test('updated windows synchronize in both directions without storage or channel 
     assert.deepEqual(second.getPreferences(),first.getPreferences());
     assert.equal(env.writes.length,baseline+1);assert.equal(firstChanges,1);assert.equal(secondChanges,1);
     assert.equal(secondChannel.sent.length,0,'receiving a preference must not broadcast it again');
-    await second.updatePreferences({leagueId:'f1',racingRows:40});
+    await second.updatePreferences({leagueId:'nfl',racingRows:40});
     const latest=env.memory.get(KEY);env.storage(KEY,latest);firstChannel.onmessage({data:secondChannel.sent.at(-1)});
     assert.deepEqual(first.getPreferences(),second.getPreferences());assert.equal(first.getPreferences().racingRows,40);
     assert.equal(env.writes.length,baseline+2);assert.equal(firstChanges,2);assert.equal(secondChanges,2);
     // Earlier messages may arrive after a background tab has already received
     // the latest saved selection through the other transport.
     env.storage(KEY,initial);firstChannel.onmessage({data:initialMessage});secondChannel.onmessage({data:initialMessage});
-    assert.equal(first.getPreferences().leagueId,'f1');assert.equal(second.getPreferences().leagueId,'f1');
+    assert.equal(first.getPreferences().leagueId,'nfl');assert.equal(second.getPreferences().leagueId,'nfl');
     assert.equal(first.getPreferences().racingRows,40);assert.equal(env.memory.get(KEY),latest);
     assert.equal(env.writes.length,baseline+2);assert.equal(firstChanges,2);assert.equal(secondChanges,2);
   }finally{env.restore();}
@@ -86,7 +86,7 @@ test('starring a style writes only its dedicated record and never changes the se
   try{
     const client=await env.client(),before=client.getPreferences(),base=env.memory.get(KEY),count=env.writes.length;
     await client.updatePreferences({favoriteStyleIds:['nfl-blades','nba-nbc-pods','nfl-blades','made-up-style',42]});
-    const expected=['nfl-blades','nba-nbc-pods'];
+    const expected=['nfl-blades'];
     assert.deepEqual(client.getPreferences(),{...before,favoriteStyleIds:expected});
     assert.equal(env.memory.get(KEY),base);assert.deepEqual(JSON.parse(env.memory.get(STYLES_KEY)),expected);
     assert.equal(env.writes.length,count+1);assert.equal(env.channel(KEY).sent.length,0);
@@ -111,8 +111,8 @@ test('old v2.0.1 preference writes still synchronize ordinary choices without er
     env.memory.set(KEY,JSON.stringify(oldRecord));env.storage(KEY,JSON.stringify(oldRecord));
     env.channel(KEY,0).onmessage({data:oldRecord});env.channel(KEY,1).onmessage({data:oldRecord});
     for(const client of [first,second]){
-      assert.deepEqual(client.getPreferences().favoriteStyleIds,['nfl-blades','f1-rounded-tower']);
-      assert.equal(client.getPreferences().leagueId,'nba');assert.equal(client.getPreferences().styleId,'nfl-cbs-eyebar');
+      assert.deepEqual(client.getPreferences().favoriteStyleIds,['nfl-blades']);
+      assert.equal(client.getPreferences().leagueId,'nba');assert.equal(client.getPreferences().styleId,'nfl-blades');
       assert.equal(client.getPreferences().racingRows,22);assert.equal(client.getPreferences().favorites[0].teamId,'3');
     }
     assert.equal(env.memory.get(STYLES_KEY),stars);assert.equal(env.writes.length,writes,'receiving old-client records must not echo');
@@ -121,7 +121,7 @@ test('old v2.0.1 preference writes still synchronize ordinary choices without er
     assert.equal(Object.hasOwn(env.channel(KEY,1).sent.at(-1),'favoriteStyleIds'),false);
     assert.equal(env.memory.get(STYLES_KEY),stars);
     const reload=await env.client();assert.equal(reload.getPreferences().racingRows,40);
-    assert.deepEqual(reload.getPreferences().favoriteStyleIds,['nfl-blades','f1-rounded-tower']);
+    assert.deepEqual(reload.getPreferences().favoriteStyleIds,['nfl-blades']);
   }finally{env.restore();}
 });
 
@@ -139,7 +139,7 @@ test('style favorites synchronize, unstar and reload without echoes or stale-mes
     await second.updatePreferences({favoriteStyleIds:['nba-nbc-pods']});
     const latest=env.memory.get(STYLES_KEY);env.storage(STYLES_KEY,latest);a.onmessage({data:b.sent.at(-1)});
     env.storage(STYLES_KEY,initial);a.onmessage({data:initialMessage});b.onmessage({data:initialMessage});
-    assert.deepEqual(first.getPreferences().favoriteStyleIds,['nba-nbc-pods']);assert.deepEqual(second.getPreferences().favoriteStyleIds,['nba-nbc-pods']);
+    assert.deepEqual(first.getPreferences().favoriteStyleIds,[]);assert.deepEqual(second.getPreferences().favoriteStyleIds,[]);
     assert.equal(changes,2);assert.equal(env.writes.length,count+2);assert.equal(env.memory.get(KEY),base);
     await second.updatePreferences({favoriteStyleIds:[]});env.storage(STYLES_KEY,env.memory.get(STYLES_KEY));
     assert.deepEqual(first.getPreferences().favoriteStyleIds,[]);
@@ -166,24 +166,24 @@ test('favorite leagues persist and synchronize separately from legacy shared pre
     const first=await env.client(),second=await env.client();let changes=0;
     second.onPreferences(()=>changes++);
     const base=env.memory.get(KEY),writes=env.writes.length;
-    await first.updatePreferences({favoriteLeagueIds:['nba','nhl','nba','invalid']});
+    await first.updatePreferences({favoriteLeagueIds:['nba','nfl','nba','invalid']});
     const initial=env.memory.get(LEAGUES_KEY),message=env.channel(LEAGUES_KEY,0).sent.at(-1);
-    assert.deepEqual(JSON.parse(initial),['nba','nhl']);
+    assert.deepEqual(JSON.parse(initial),['nba','nfl']);
     assert.equal(env.memory.get(KEY),base,'league favorites do not expand the shared legacy preference record');
     await first.updatePreferences({leagueId:'nba'});
     assert.equal(Object.hasOwn(JSON.parse(env.memory.get(KEY)),'favoriteLeagueIds'),false,'later ordinary saves still keep the separate favorite list out of the legacy record');
     assert.equal(Object.hasOwn(env.channel(KEY,0).sent.at(-1),'favoriteLeagueIds'),false);
     env.storage(LEAGUES_KEY,initial);env.channel(LEAGUES_KEY,1).onmessage({data:message});
-    assert.deepEqual(second.getPreferences().favoriteLeagueIds,['nba','nhl']);assert.equal(changes,1);
+    assert.deepEqual(second.getPreferences().favoriteLeagueIds,['nba','nfl']);assert.equal(changes,1);
     assert.equal(env.channel(LEAGUES_KEY,1).sent.length,0);
-    await second.updatePreferences({favoriteLeagueIds:['nhl']});
+    await second.updatePreferences({favoriteLeagueIds:['nfl']});
     const latest=env.memory.get(LEAGUES_KEY),latestMessage=env.channel(LEAGUES_KEY,1).sent.at(-1);
     env.storage(LEAGUES_KEY,latest);env.channel(LEAGUES_KEY,0).onmessage({data:latestMessage});
     env.storage(LEAGUES_KEY,initial);env.channel(LEAGUES_KEY,0).onmessage({data:message});
-    assert.deepEqual(first.getPreferences().favoriteLeagueIds,['nhl']);
-    assert.deepEqual(second.getPreferences().favoriteLeagueIds,['nhl']);assert.equal(changes,2);
+    assert.deepEqual(first.getPreferences().favoriteLeagueIds,['nfl']);
+    assert.deepEqual(second.getPreferences().favoriteLeagueIds,['nfl']);assert.equal(changes,2);
     assert.equal(env.writes.length,writes+3);assert.equal(env.memory.get(LEAGUES_KEY),latest);
-    assert.deepEqual((await env.client()).getPreferences().favoriteLeagueIds,['nhl']);
+    assert.deepEqual((await env.client()).getPreferences().favoriteLeagueIds,['nfl']);
     await first.updatePreferences({favoriteLeagueIds:[]});
     assert.deepEqual((await env.client()).getPreferences().favoriteLeagueIds,[]);
     assert.equal(Object.hasOwn(JSON.parse(env.memory.get(KEY)),'favoriteLeagueIds'),false);
@@ -199,7 +199,7 @@ test('storage-only deliveries are read-only and channel sync remains usable when
     env.memory.set(KEY,JSON.stringify(next));env.storage(KEY,JSON.stringify(next));
     assert.equal(client.getPreferences().leagueId,'nba');assert.equal(env.writes.length,baseline);
     env.blockStorage();env.channels[0].onmessage({data:{...next,leagueId:'f1',racingRows:22}});
-    assert.equal(client.getPreferences().leagueId,'f1');assert.equal(client.getPreferences().racingRows,22);
+    assert.equal(client.getPreferences().leagueId,'nfl');assert.equal(client.getPreferences().racingRows,22);
     assert.equal(env.writes.length,baseline);assert.equal(env.channels[0].sent.length,0);
   }finally{env.restore();}
 });
