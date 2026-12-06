@@ -542,17 +542,20 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
         // Exercise the real renderer → preload → main → child-window contract
         // with deterministic sports data. The production server is unchanged;
         // this temporary fetch adapter exists only inside the smoke renderer.
+        // Isolate it from any real current NBA games already in the cache. The
+        // normal poller deliberately rejects a replacement feed that loses them.
+        const fixtureDate = '20261120';
         await evaluate(`(async () => {
           const { referenceForLeague } = await import('/sport-fixtures.js');
           window.__smokeOriginalFetch = window.fetch;
           window.fetch = async (...args) => {
             const url = new URL(typeof args[0] === 'string' || args[0] instanceof URL ? args[0] : args[0].url, document.baseURI);
             const leagueId = url.searchParams.get('league') || 'nfl';
-            if (url.origin === location.origin && url.pathname === '/api/scoreboard' && leagueId === 'nba') {
+            if (url.origin === location.origin && url.pathname === '/api/scoreboard' && leagueId === 'nba' && url.searchParams.get('date') === '${fixtureDate}') {
               const game = { ...referenceForLeague(leagueId), id: leagueId + ':401000002' };
               return new Response(JSON.stringify({leagueId,games:[game],fetchedAt:new Date().toISOString(),feedStatus:'live',sourceId:'native-smoke'}),{status:200,headers:{'content-type':'application/json'}});
             }
-            if (url.origin === location.origin && url.pathname === '/api/game' && leagueId === 'nba') {
+            if (url.origin === location.origin && url.pathname === '/api/game' && leagueId === 'nba' && url.searchParams.get('date') === '${fixtureDate}') {
               return new Response(JSON.stringify({error:'Native geometry fixture has no play-by-play.'}),{status:503,headers:{'content-type':'application/json'}});
             }
             return window.__smokeOriginalFetch(...args);
@@ -565,7 +568,7 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
             {leagueId:'nba',styleId:'nfl-blades',anchor:'middle-right',scale:1.8,side:'comparison'}
           ]) {
             const {side,...patch} = fixture;
-            await evaluate(`window.scorebugDesktop.setPreferences(${JSON.stringify({...patch,gameId:null})})`);
+            await evaluate(`window.scorebugDesktop.setPreferences(${JSON.stringify({...patch,gameId:null,date:fixtureDate})})`);
             await waitFor('Sport-specific widget and source context', () => evaluate(`(async () => {
               const svg=document.querySelector('.widget-board .scorebug');
               const state=await window.scorebugDesktop.getState();
@@ -598,10 +601,10 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
             await evaluate('window.scorebugDesktop.hideDetails()');
             await waitFor('Alternate-style native child closes',()=>!getDetails(),3000);
           }
-          check('Actual NBA and Formula 1 renderers preserve native hover geometry; the full 22-driver field fits top and side windows at 180%, including cross-sport Blades');
+          check('NBA Blades preserves native team and comparison hover geometry at side and corner positions');
         } finally {
           await evaluate('window.fetch=window.__smokeOriginalFetch; delete window.__smokeOriginalFetch; void 0;');
-          await evaluate('window.scorebugDesktop.setPreferences({leagueId:"nfl",styleId:"nfl-blades",gameId:null,anchor:"bottom-center",scale:1,racingRows:6})');
+          await evaluate('window.scorebugDesktop.setPreferences({leagueId:"nfl",styleId:"nfl-blades",gameId:null,date:null,anchor:"bottom-center",scale:1,racingRows:6})');
         }
         const compactBounds = widget.getBounds();
         const compactPreferences = (await evaluate('window.scorebugDesktop.getState()')).preferences;
