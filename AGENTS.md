@@ -50,3 +50,9 @@ Work on an isolated branch, preserve unrelated user edits, and coordinate shared
 file ownership. Keep package versions and lockfiles consistent. Publish only the
 commit whose checks passed. Never move an existing release tag or relabel an old
 binary as a new build. Use plain language in the README and release notes.
+
+
+For changes made for Aarav, bump the matching desktop and web package versions
+and lockfiles before pushing to main. Update the release notes for the new
+version. Main runs the release workflow automatically. Monitor the run through
+publication and verify the published updater manifest and download links.

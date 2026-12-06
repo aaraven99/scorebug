@@ -12,7 +12,7 @@ A GitHub website login and a connected app have separate permissions. If an inte
 
 ## Publish a new download
 
-1. Set a new matching version in both `package.json` files and both lockfiles.
+1. Set a new matching version in both `package.json` files and both lockfiles. Update [RELEASE-NOTES.md](RELEASE-NOTES.md) for that version. If the heading does not match, GitHub generates the notes from the changes.
 2. Merge the reviewed change into `main`.
 3. Open **Actions → Build Windows and Mac desktop apps** and wait for Windows, both Mac builds, and the release job to finish.
 
