@@ -16,7 +16,13 @@ function updateState(value) {
 }
 
 function statusText(state) {
-  if (state.mode === 'manual-mac') return 'Download the latest Mac version, quit Scorebug, then replace it in Applications. Your favorites, style and position stay saved. Automatic Mac updates need an Apple-signed release.';
+  if (state.mode === 'manual-mac') {
+    if (state.status === 'checking') return 'Checking for updates…';
+    if (state.status === 'up-to-date') return 'You have the latest version.';
+    if (state.status === 'error') return state.message;
+    if (state.status === 'ready') return `Version ${state.availableVersion} is ready to download. Replace Scorebug in Applications to update.`;
+    return 'Scorebug can notify you when a Mac update is available. Your saved preferences carry over.';
+  }
   if (state.mode === 'portable') return 'Install the Windows version once for automatic updates. Your saved game and position will carry over.';
   if (state.mode === 'development') return 'Updates are disabled while running from source.';
   if (state.mode !== 'installed') return 'Automatic updates are available in the installed Windows app.';
@@ -49,7 +55,7 @@ export function mountDesktopUpdates(root, bridge = window.scorebugDesktop, onSta
     version.textContent = state?.currentVersion ? `Version ${state.currentVersion}` : 'Version unavailable';
     status.textContent = !supported ? 'Install the Windows version once for automatic updates. Your saved game and position will carry over.'
       : state ? statusText(state) : busy ? 'Loading update status…' : 'Update status is unavailable. Try again.';
-    const installed = supported && (!state || state.mode === 'installed');
+    const installed = supported && (!state || ['installed', 'manual-mac'].includes(state.mode));
     controls.hidden = !installed;
     install.hidden = supported && (!state || !['portable', 'manual-mac', 'unsupported'].includes(state.mode));
     const mac = state?.mode === 'manual-mac';

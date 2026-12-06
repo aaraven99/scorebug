@@ -31,6 +31,7 @@ class UpdateController {
     portable = false,
     automatic = true,
     createUpdater,
+    checkMacRelease,
     onStateChanged = () => {},
     onAutomaticChanged = () => {},
     onBeforeRestart = () => {},
@@ -51,6 +52,7 @@ class UpdateController {
     };
     if (this.mode === 'manual-mac') this.state.downloadURL = `https://github.com/aaraven99/scorebug/releases/latest/download/Scorebug-Mac-${arch === 'arm64' ? 'Apple-Silicon' : 'Intel'}.dmg`;
     this.createUpdater = createUpdater;
+    this.checkMacRelease = checkMacRelease;
     this.onStateChanged = onStateChanged;
     this.onAutomaticChanged = onAutomaticChanged;
     this.onBeforeRestart = onBeforeRestart;
@@ -163,7 +165,7 @@ class UpdateController {
 
   schedule() {
     this.clearSchedule();
-    if (!this.started || this.stopped || this.mode !== 'installed' || !this.state.automatic) return;
+    if (!this.started || this.stopped || !this.canCheck() || !this.state.automatic) return;
     this.initialTimer = this.timers.setTimeout(() => {
       this.initialTimer = null;
       void this.checkForUpdates({ manual: false });
@@ -173,8 +175,10 @@ class UpdateController {
     this.periodicTimer?.unref?.();
   }
 
+  canCheck() { return this.mode === 'installed' || (this.mode === 'manual-mac' && typeof this.checkMacRelease === 'function'); }
+
   checkForUpdates({ manual = true } = {}) {
-    if (this.stopped || this.mode !== 'installed' || this.restarting || this.state.status === 'ready' || (!manual && !this.state.automatic)) {
+    if (this.stopped || !this.canCheck() || this.restarting || this.state.status === 'ready' || (!manual && !this.state.automatic)) {
       return Promise.resolve(this.getState());
     }
     if (this.inFlight) return this.inFlight;
@@ -184,6 +188,18 @@ class UpdateController {
       if (this.stopped || (!manual && !this.state.automatic)) return this.getState();
       this.publish({ status: 'checking', availableVersion: null, percent: null, message: 'Checking for updates…' });
       try {
+        if (this.mode === 'manual-mac') {
+          const version = await this.checkMacRelease();
+          const parts = /^\d+\.\d+\.\d+$/.test(version) ? version.split('.').map(Number) : null;
+          if (!parts) throw Error('Invalid release version');
+          const current = this.state.currentVersion.split('.').map(Number);
+          const delta = parts.findIndex((part, index) => part !== current[index]);
+          const newer = delta !== -1 && parts[delta] > current[delta];
+          this.publish(newer
+            ? { status: 'ready', availableVersion: version, message: 'A new Mac version is ready to download.' }
+            : { status: 'up-to-date', message: 'You have the latest version.' });
+          return this.getState();
+        }
         const updater = this.ensureUpdater();
         const result = await updater.checkForUpdates();
         // Keep one operation in flight through the download, not only through

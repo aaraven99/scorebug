@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, Tray, nativeImage, screen, ipcMain, globalShortcut, shell, dialog, session } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, screen, ipcMain, globalShortcut, shell, dialog, session, net } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -20,6 +20,7 @@ const DEFAULTS = Object.freeze({
   styleAuto: true,
   racingRows: 6,
   favorites: [],
+  fantasyLineup: [],
   favoriteStyleIds: [],
   darkMode: false,
   autoFavoriteTeams: true,
@@ -90,8 +91,8 @@ if (SMOKE_TEST) {
 if (process.platform === 'win32') app.setAppUserModelId('dev.aarav.scorebug');
 
 function publicPreferences() {
-  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, favoriteStyleIds, darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
-  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), favoriteStyleIds: [...favoriteStyleIds], darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
+  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, favoriteStyleIds, darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
+  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), favoriteStyleIds: [...favoriteStyleIds], darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
 }
 
 function orientationForAnchor(anchor) {
@@ -113,7 +114,7 @@ function readPreferences() {
   try {
     if (fs.statSync(preferencesPath).size > 64 * 1024) return;
     const saved = JSON.parse(fs.readFileSync(preferencesPath, 'utf8'));
-    preferences = { ...DEFAULTS, ...supportedNativePreferences(cleanSavedPreferences(saved)) };
+    preferences = { ...DEFAULTS, ...supportedNativePreferences(cleanSavedPreferences(saved)), ...normalizePreferencePatch({ fantasyLineup: saved.fantasyLineup }) };
     preferences.orientation = preferences.anchor ? orientationForAnchor(preferences.anchor) : saved.orientation === 'vertical' ? 'vertical' : 'horizontal';
     preferences.contentAlignment = contentAlignmentForAnchor(preferences.anchor, saved.contentAlignment);
     if (saved.bounds && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(saved.bounds[key]))) {
@@ -145,11 +146,27 @@ function publishPreferences() {
   updateTray();
 }
 
+let promptedUpdateVersion = null;
+
 function publishUpdateState(value) {
   for (const win of [widget, settings, details, gameCenter]) {
     if (win && !win.isDestroyed()) win.webContents.send('scorebug:updates:changed', value);
   }
   updateTray();
+  if (value.status !== 'ready' || !value.availableVersion || promptedUpdateVersion === value.availableVersion || quitting) return;
+  promptedUpdateVersion = value.availableVersion;
+  const mac = value.mode === 'manual-mac';
+  dialog.showMessageBox({
+    type: 'info', title: 'Scorebug update',
+    message: `Scorebug ${value.availableVersion} is ready. Do you want to update?`,
+    detail: mac ? 'Download the update and replace Scorebug in Applications. Your saved preferences carry over.'
+      : 'Restart Scorebug now, or finish watching and install on quit. Your saved preferences carry over.',
+    buttons: [mac ? 'Download update' : 'Restart to update', 'Later'], cancelId: 1, defaultId: 1,
+  }).then(({ response }) => {
+    if (response !== 0 || quitting) return;
+    if (mac) openAllowedExternal(value.downloadURL);
+    else updates?.restartToUpdate();
+  }).catch(() => {});
 }
 
 function currentSize(workArea) {
@@ -186,6 +203,7 @@ function placeWidget(forceDisplay) {
 
 function setPreferences(patch) {
   const clean = supportedNativePreferences(cleanPatch(patch));
+  if (Object.hasOwn(patch, 'fantasyLineup')) clean.fantasyLineup = normalizePreferencePatch(patch).fantasyLineup;
   const needsPosition = ['scale', 'anchor', 'racingRows', 'leagueId', 'styleId'].some(key => Object.hasOwn(clean, key));
   const leagueChanged = clean.leagueId !== undefined && clean.leagueId !== preferences.leagueId;
   const styleChanged = clean.styleId !== undefined && clean.styleId !== preferences.styleId;
@@ -1043,6 +1061,15 @@ async function start() {
     portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR),
     automatic: preferences.autoUpdates,
     createUpdater: () => require('electron-updater').autoUpdater,
+    checkMacRelease: async () => {
+      const response = await net.fetch('https://api.github.com/repos/aaraven99/scorebug/releases/latest', {
+        signal: AbortSignal.timeout(8000), headers: { Accept: 'application/vnd.github+json' }
+      });
+      if (!response.ok) throw Error('Release feed unavailable');
+      const release = await response.json();
+      if (release.draft || release.prerelease) throw Error('Release is not stable');
+      return String(release.tag_name || '').replace(/^v/, '');
+    },
     onStateChanged: publishUpdateState,
     onAutomaticChanged: (automatic) => {
       preferences.autoUpdates = automatic;

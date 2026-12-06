@@ -1,3 +1,4 @@
+import { normalizeFantasyLineup } from './fantasy-lineup.js';
 import { DEFAULT_STYLE, SUPPORTED_SCOREBUG_STYLES } from './scorebug-styles.js';
 import { SUPPORTED_LEAGUES, getSupportedLeague } from './sports.js';
 
@@ -66,6 +67,7 @@ export function normalizePreferencePatch(patch = {}) {
   const result = {};
   if (Object.hasOwn(patch, 'leagueId') && validLeagueId(patch.leagueId)) result.leagueId = getSupportedLeague(patch.leagueId)?.id || DEFAULT_LEAGUE_ID;
   if (Object.hasOwn(patch, 'styleId') && typeof patch.styleId === 'string' && STYLE.test(patch.styleId)) result.styleId = DEFAULT_STYLE;
+  if (Object.hasOwn(patch, 'fantasyLineup')) result.fantasyLineup = normalizeFantasyLineup(patch.fantasyLineup);
   if (Object.hasOwn(patch, 'favorites')) result.favorites = normalizeFavorites(patch.favorites).filter(item => getSupportedLeague(item.leagueId));
   if (Object.hasOwn(patch, 'favoriteStyleIds')) result.favoriteStyleIds = normalizeFavoriteStyleIds(patch.favoriteStyleIds);
   if (Object.hasOwn(patch, 'favoriteLeagueIds')) result.favoriteLeagueIds = normalizeFavoriteLeagueIds(patch.favoriteLeagueIds);

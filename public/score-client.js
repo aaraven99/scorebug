@@ -4,7 +4,7 @@ import { LIVE_POLL_INTERVAL_MS, FEED_REQUEST_TIMEOUT_MS, nextPollDelay, response
 import { createPreferenceURLSync, URL_PREFERENCE_FIELDS } from './preference-url.js';
 import { saveUserState } from './user-state-storage.js';
 
-export const DEFAULT_PREFERENCES = Object.freeze({ gameId: null, team: null, date: null, leagueId: 'nfl', styleId: 'nfl-blades', styleAuto: true, racingRows: 6, favorites: [], favoriteStyleIds: Object.freeze([]), favoriteLeagueIds: Object.freeze([]), darkMode: false, autoFavoriteTeams: true, showTaskbarScore: false, scale: 1, anchor: 'bottom-center', orientation: 'horizontal', snapEnabled: true, locked: false });
+export const DEFAULT_PREFERENCES = Object.freeze({ gameId: null, team: null, date: null, leagueId: 'nfl', styleId: 'nfl-blades', styleAuto: true, racingRows: 6, favorites: [], fantasyLineup: Object.freeze([]), favoriteStyleIds: Object.freeze([]), favoriteLeagueIds: Object.freeze([]), darkMode: false, autoFavoriteTeams: true, showTaskbarScore: false, scale: 1, anchor: 'bottom-center', orientation: 'horizontal', snapEnabled: true, locked: false });
 // Older open tabs rewrite records using their older schema. Migrate their last
 // saved choice once, then keep the current schema out of that write-back loop.
 const KEY = 'scorebug.preferences.v2';
@@ -149,7 +149,7 @@ try { if (typeof window !== 'undefined') channel = new BroadcastChannel(KEY); } 
 try { if (typeof window !== 'undefined') favoriteStylesChannel = new BroadcastChannel(FAVORITE_STYLES_KEY); } catch { /* optional */ }
 try { if (typeof window !== 'undefined') favoriteLeaguesChannel = new BroadcastChannel(FAVORITE_LEAGUES_KEY); } catch { /* optional */ }
 
-export function getPreferences() { return { ...preferences, favorites: normalizeFavorites(preferences.favorites), favoriteStyleIds: normalizeFavoriteStyleIds(preferences.favoriteStyleIds), favoriteLeagueIds: normalizeFavoriteLeagueIds(preferences.favoriteLeagueIds) }; }
+export function getPreferences() { return { ...preferences, fantasyLineup: preferences.fantasyLineup.map(player => ({ ...player })), favorites: normalizeFavorites(preferences.favorites), favoriteStyleIds: normalizeFavoriteStyleIds(preferences.favoriteStyleIds), favoriteLeagueIds: normalizeFavoriteLeagueIds(preferences.favoriteLeagueIds) }; }
 function sharedPreferencePatch(value) {
   const { favoriteStyleIds, favoriteLeagueIds, ...shared } = normalizePreferencePatch(value);
   return shared;

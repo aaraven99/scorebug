@@ -228,6 +228,9 @@ export function createScoreAnimations(host) {
 
     const text = document.createElement('div'); text.className = 'score-animation-copy';
     const meta = document.createElement('div'); meta.className = 'score-animation-meta';
+    if (event.fantasy) {
+      const badge = document.createElement('span'); badge.className = 'score-animation-demo-label'; badge.textContent = 'FANTASY'; meta.append(badge);
+    }
     if (demo) {
       const badge = document.createElement('span'); badge.className = 'score-animation-demo-label'; badge.textContent = 'DEMO'; meta.append(badge);
     }
@@ -248,7 +251,7 @@ export function createScoreAnimations(host) {
   function playNext() {
     if (active) return;
     cancelGap();
-    queue = queue.filter((item) => Date.now() - item.receivedAt < QUEUE_MAX_AGE_MS && item.game.id === currentGameId);
+    queue = queue.filter((item) => Date.now() - item.receivedAt < QUEUE_MAX_AGE_MS && (item.event.fantasy || item.game.id === currentGameId));
     const item = queue.shift(); if (!item) return;
     const record = { item, token: ++generation, phase: 'visible', holdTimer: null, exitTimer: null, exitToken: null, onExit: null };
     active = record;
@@ -275,6 +278,12 @@ export function createScoreAnimations(host) {
       // A demo cannot interrupt an actual play announcement. Repeated preview
       // clicks retain only the latest demo, after any pending live notices.
       queue.push({ event, game, receivedAt: Date.now(), demo: true });
+      if (active?.item.demo) exitCurrent();
+      attach(host.dataset.animationOrientation); playNext();
+    },
+    enqueueFantasy(events, game) {
+      for (const event of events) queue.push({ event, game, receivedAt: Date.now(), demo: false });
+      queue = queue.slice(-4);
       if (active?.item.demo) exitCurrent();
       attach(host.dataset.animationOrientation); playNext();
     },

@@ -1,3 +1,4 @@
+import { createFantasyActivity } from './fantasy-activity.js';
 import { renderScorebug } from './scorebug.js';
 import { initializePreferences, onPreferences, updatePreferences, isSupportedGameId, selectGame, ScoreboardPoller, feedIsStale } from './score-client.js';
 import { attachDetailsHover } from './details-hover.js';
@@ -48,7 +49,10 @@ root.append(toolbar, hint, board);
 function possessingSide() { const game = selectGame(snapshot.data?.games, preferences); return ['race','leaderboard'].includes(game?.kind) ? 'comparison' : game?.possessionTeamId && game?.possessionTeamId === game?.away?.id ? 'away' : 'home'; }
 const detailsHover = attachDetailsHover(board, { native: desktop, defaultSide: possessingSide });
 const animations = createScoreAnimations(board);
-const activity = createGameActivity({ onEvents: (events, game) => animations.enqueue(events, game), onReset: () => animations.clear(), onDetails: () => render() });
+const fantasy = createFantasyActivity({ onEvents: (events, game) => animations.enqueueFantasy(events, game) });
+fantasy.setLineup(preferences.fantasyLineup);
+onPreferences(next => fantasy.setLineup(next.fantasyLineup));
+const activity = createGameActivity({ onEvents: (events, game) => animations.enqueue(events.filter(event => !fantasy.matches(event)), game), onReset: () => animations.clear(), onDetails: () => render() });
 function updateActivity() { activity.setGame(selectGame(snapshot.data?.games, preferences), preferences.date || 'current', snapshot.data?.fetchedAt, { sourceId: snapshot.data?.sourceId, stale: snapshot.data?.stale, error: Boolean(snapshot.error) }); }
 let nativeDetailsSide = null;
 let nativeDetailsGameId, nativeDetailsLeagueId;
@@ -167,9 +171,9 @@ gameCenter.addEventListener('click', () => {
 });
 close.addEventListener('click', () => { if (desktop) window.scorebugDesktop.closeWidget(); else window.close(); });
 function checkAge() { if (snapshot.data && feedIsStale(snapshot.data, Boolean(snapshot.error))) render(); }
-render(); activity.start(); poller.start();
+render(); activity.start();fantasy.start(); poller.start();
 let ageTimer = setInterval(checkAge, 1000);
-window.addEventListener('pagehide', () => { poller.stop(); activity.stop(); clearInterval(ageTimer); });
+window.addEventListener('pagehide', () => { poller.stop(); activity.stop();fantasy.stop(); clearInterval(ageTimer); });
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) { activity.start(); poller.start(); clearInterval(ageTimer); ageTimer = setInterval(checkAge, 1000); }
+  if (event.persisted) { activity.start();fantasy.start(); poller.start(); clearInterval(ageTimer); ageTimer = setInterval(checkAge, 1000); }
 });

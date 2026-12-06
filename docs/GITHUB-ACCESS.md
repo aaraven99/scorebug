@@ -70,10 +70,10 @@ These links use the latest published release. A platform's link becomes availabl
 
 ## Updates and signing
 
-The installed Windows app checks for stable releases and downloads updates in the background. A ready update installs when the app quits, or when the user chooses **Restart to update**. Closing Settings does not quit the app. Portable copies need a fresh download.
+The installed Windows app checks for stable releases and downloads updates in the background. A ready update prompts the user to restart, or installs when the app quits. Closing Settings does not quit the app. Portable copies need a fresh download.
 
 Windows builds are unsigned. Update downloads use GitHub HTTPS and verified manifest hashes; there is no Authenticode publisher certificate.
 
 Mac builds are ad-hoc signed, without Apple Developer ID signing or notarization. If macOS blocks the app and the user trusts the download, they can try opening it, then choose **System Settings → Privacy & Security → Open Anyway**. [Apple's instructions](https://support.apple.com/en-us/102445) explain this without disabling Gatekeeper.
 
-Mac feature updates are manual for now: quit Scorebug, download the latest Mac version, and replace the app in Applications. Favorites, style and position stay saved. Scores continue to refresh automatically while the app is running and the computer is awake and online.
+Scorebug checks for Mac releases and prompts users when a newer stable version is available. Quit Scorebug and replace the app in Applications after downloading the update. Favorites, fantasy lineups, style and position stay saved. Scores continue to refresh automatically while the app is running and the computer is awake and online.

@@ -14,7 +14,7 @@ Keep a live score above your other apps. Follow NFL and NBA games with the Blade
 
 **Windows:** quit an older copy if it is running, open the installer, then open Scorebug. Future versions download automatically and install when you quit. You can also choose **Restart to update** in Settings. Your preferences carry over.
 
-**Mac:** requires macOS 13 or newer. Open the DMG and drag Scorebug into Applications. Check **Apple menu → About This Mac** if you are unsure which download to use. This first Mac release is not Apple-notarized. If macOS blocks it and you trust the download, try opening the app, then go to **System Settings → Privacy & Security → Open Anyway**. Mac updates are manual for now: quit Scorebug and replace the app in Applications. Your preferences stay saved.
+**Mac:** requires macOS 13 or newer. Open the DMG and drag Scorebug into Applications. Check **Apple menu → About This Mac** if you are unsure which download to use. This first Mac release is not Apple-notarized. If macOS blocks it and you trust the download, try opening the app, then go to **System Settings → Privacy & Security → Open Anyway**. Scorebug alerts you when a Mac update is ready. Download it and replace the app in Applications. Your preferences stay saved.
 
 Prefer a Windows app without an installer? [Download the portable ZIP](https://github.com/aaraven99/scorebug/releases/latest/download/Scorebug-Portable-Windows.zip), extract it, and open the Scorebug-Portable application. Portable copies need manual updates.
 
@@ -35,6 +35,12 @@ Choose **Multiview** in Watch to follow up to four games together. Use **Add to 
 On a phone, turn it sideways for a wider view. **Keep screen awake**, **Dim display**, and **Hide controls** help when using it as a dedicated scoreboard. On iPhone you can also use Safari’s **Share → Add to Home Screen**.
 
 Games from the same league and date share one update stream. An interrupted feed keeps the last confirmed score visible with a delayed label.
+
+## Follow your fantasy lineup
+
+Open **Favorites → NFL fantasy lineup**, pick a team, and add players from its ESPN roster. Touchdowns and big plays from your lineup can animate in Watch and on the floating scorebug, including plays from a game other than the one on screen.
+
+Scorebug calculates full PPR from reported passing, rushing, receiving, and fumble stats using four points per passing touchdown. The lineup shows available weekly game totals, and alerts show the play's points when the feed identifies the play and yardage. Custom league settings and bonuses are excluded.
 
 ## Live data
 

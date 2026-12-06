@@ -230,6 +230,12 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
         await assert.rejects(() => evaluate('window.scorebugDesktop.setPreferences({ favorites:[{leagueId:"nba",teamId:"nfl:3"}] })'), /different league/);
         await evaluate('window.scorebugDesktop.setPreferences({ leagueId:"nfl",styleId:"nfl-blades",gameId:null,favorites:[],favoriteStyleIds:[] })');
         check('League, style, favorite styles and league-scoped teams persist through native IPC; invalid favorite input is rejected');
+        const fantasyLineup = [{ id:'99000001', name:'Fixture Receiver', teamId:'21', position:'WR' }];
+        await evaluate(`window.scorebugDesktop.setPreferences(${JSON.stringify({ fantasyLineup })})`);
+        assert.deepEqual((await evaluate('window.scorebugDesktop.getPreferences()')).fantasyLineup, fantasyLineup);
+        assert.deepEqual(JSON.parse(fs.readFileSync(preferencesPath, 'utf8')).fantasyLineup, fantasyLineup);
+        await evaluate('window.scorebugDesktop.setPreferences({ fantasyLineup: [] })');
+        check('The fantasy lineup persists through the native preference store');
         const updateState = await evaluate('window.scorebugDesktop.getUpdateState()');
         assert.equal(updateState.mode, 'development');
         assert.equal(updateState.currentVersion, require('./package.json').version);

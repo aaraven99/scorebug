@@ -98,11 +98,23 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     };
     context.on('requestfailed',request=>net.requestFailures.push({url:request.url(),errorText:request.failure()?.errorText,at:Date.now()}));
     context.on('page',page=>{page.setDefaultTimeout(6500);page.on('console',message=>{if(message.type()==='error'){const url=message.location().url||page.url(),at=Date.now(),category=at-(net.expectedFailures.get(url)??-Infinity)<15000?'injected-feed-failure':at-(net.expectedImageFailures.get(url)??-Infinity)<2000?'injected-image-failure':/^https:\/\/(?:a\.espncdn\.com|media\.formula1\.com)/.test(url)?'external-image-failure':'unexpected';result.consoleErrors.push({url,message:message.text(),category,at});}});});
+    const fantasyMatch = fixtureForLeague('nfl', { directories });
+    net.fantasyPlayer = { id: '990001', name: 'Fixture Receiver', teamId: fantasyMatch.away.id, position: 'WR' };
+    const fantasyFact = () => ({
+      id: '9000000000001', type: 'Passing Touchdown', typeId: '67', scoringPlay: true, scoringType: 'touchdown',
+      scoringTeamId: fantasyMatch.away.id, offenseTeamId: fantasyMatch.away.id,
+      player: net.fantasyPlayer, yardsGained: 31, wallclock: new Date().toISOString(),
+      scores: { away: fantasyMatch.away.score + 6, home: fantasyMatch.home.score },
+    });
     await context.route('**/api/**',async route=>{
       const url=new URL(route.request().url()),leagueId=url.searchParams.get('league')||'nfl',kind=url.pathname.slice(5),mode=net.modes[leagueId]||'ok';
       net.requests.push({kind,leagueId,date:url.searchParams.get('date'),at:Date.now(),url:url.href});net.active++;net.maxActive=Math.max(net.maxActive,net.active);
       if(kind==='teams'){net.teamActive++;net.teamMaxActive=Math.max(net.teamMaxActive,net.teamActive);}
       try{
+        if(kind==='roster') {
+          const teamId=url.searchParams.get('team');
+          return await settleRoute(route,'fulfill',{json:{teamId,players:teamId===net.fantasyPlayer.teamId?[net.fantasyPlayer]:[]}});
+        }
         if(kind==='teams'){
           await new Promise(resolve=>setTimeout(resolve,10));
           if(mode==='directory-error'){net.expectedFailures.set(url.href,Date.now());return await settleRoute(route,'fulfill',{status:503,json:{error:'QA directory unavailable'}});}
@@ -113,6 +125,10 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
         if(mode==='timeout'){net.expectedFailures.set(url.href,Date.now());await new Promise(resolve=>setTimeout(resolve,10500));return await settleRoute(route,'fulfill',{status:503,json:{error:'QA response arrived after client timeout'}});}
         if(kind==='scoreboard'){
           const body=scoreboardForLeague(leagueId,{directories});
+          if(mode==='fantasy' && net.fantasyTouchdown) {
+            body.games[0].away.score=fantasyFact().scores.away;
+            body.games[0].lastPlayDetails=fantasyFact();
+          }
           if(mode==='home-possession') body.games[0].possessionTeamId=body.games[0].home.id;
           if(mode==='no-possession') body.games[0].possessionTeamId=null;
           if(mode==='external-logos') for(const side of ['away','home']){
@@ -127,7 +143,14 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
         if(kind==='game'){
           if(net.summaryMode==='error'){net.expectedFailures.set(url.href,Date.now());return await settleRoute(route,'fulfill',{status:503,json:{error:'QA details unavailable'}});}
           const game=fixtureForLeague(leagueId,{directories});game.id=url.searchParams.get('id')||game.id;
-          const body=detailsForGame(game);if(net.summaryMode==='empty'){body.teamStats=[];body.allTeamStats=[];body.playByPlay=[];}
+          const body=detailsForGame(game);
+          if (mode==='fantasy') {
+            body.gameInfo.week=14;
+            body.playerStats=[{key:'receiving',columns:['receptions','receivingYards','receivingTouchdowns'].map(key=>({key})),
+              away:{athletes:[{player:net.fantasyPlayer,values:net.fantasyTouchdown?['2','41','1']:['1','10','0']}]},home:{athletes:[]}}];
+            if(net.fantasyTouchdown) body.eventPlays=[fantasyFact()];
+          }
+          if(net.summaryMode==='empty'){body.teamStats=[];body.allTeamStats=[];body.playByPlay=[];}
           return await settleRoute(route,'fulfill',{json:body});
         }
         return await settleRoute(route,'fulfill',{status:404,json:{error:'Unexpected QA API route'}});
@@ -261,12 +284,12 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await page.selectOption('#league-select','nfl');await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');
       await popup.reload();await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');equal(await popup.locator('svg.scorebug').getAttribute('data-orientation'),'vertical');
       const centerPromise=context.waitForEvent('page');await page.locator('#game-center-button').click();const center=await centerPromise;await center.waitForLoadState('domcontentloaded');await waitBoard(center,'#center-scorebug svg','nfl');
-      const field=()=>center.locator('.mini-field .field-turf-base').evaluate(node=>node.style.fill);
+      const fieldColor=()=>center.locator('.mini-field .field-turf-base').evaluate(node=>node.getAttribute('style').slice(5));
       await center.locator('.mini-field').waitFor();
-      const awayColor=await field();
+      const awayColor=await fieldColor();
       net.modes.nfl='home-possession';await center.locator('#center-refresh').click();
-      await center.waitForFunction(color=>document.querySelector('.mini-field .field-turf-base')?.style.fill!==color,awayColor);
-      const homeColor=await field();truth(homeColor && awayColor!==homeColor);
+      await center.waitForFunction(color=>document.querySelector('.mini-field .field-turf-base')?.getAttribute('style')?.slice(5)!==color,awayColor);
+      const homeColor=await fieldColor();truth(homeColor && awayColor!==homeColor);
       net.modes.nfl='no-possession';await center.locator('#center-refresh').click();
       await center.locator('.field-unavailable').waitFor();
       equal(await center.locator('#center-field').evaluate(node=>getComputedStyle(node).getPropertyValue('--team-surface').trim()),homeColor);
@@ -341,6 +364,34 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     });
     result.extraFlows??=[];result.extraFlows.push({pass,...await runExtraFlows({page,context,net,pass,engine,check,equal,truth,prefs,waitBoard,screenshot,directories})});
     await context.close();
+
+    const fantasy=await makeContext(), lineupPage=await fantasy.context.newPage();activePage=lineupPage;
+    fantasy.net.modes.nfl='fantasy';
+    await check(`p${pass}:saved-fantasy-lineup-cross-game-touchdown-and-points`,async()=>{
+      await lineupPage.goto(`${baseURL}?league=nba`);await waitBoard(lineupPage,'#scorebug-preview svg','nba','nfl-blades');
+      await appView(lineupPage,'favorites');
+      await lineupPage.selectOption('#fantasy-team',fantasy.net.fantasyPlayer.teamId);
+      await lineupPage.locator('#fantasy-player option[value="990001"]').waitFor({state:'attached'});
+      await lineupPage.selectOption('#fantasy-player','990001');
+      await lineupPage.locator('#fantasy-add').click();
+      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.textContent.includes('2 PPR · Week 14'));
+      await lineupPage.reload();await waitBoard(lineupPage,'#scorebug-preview svg','nba','nfl-blades');
+      await appView(lineupPage,'favorites');
+      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.textContent.includes('Fixture Receiver'));
+      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.textContent.includes('2 PPR · Week 14'));
+      await appView(lineupPage,'watch');
+      fantasy.net.fantasyTouchdown=true;
+      const alert=lineupPage.locator('.score-animation[data-kind="touchdown"]');
+      await alert.waitFor({state:'visible',timeout:12000});
+      const text=await alert.innerText();
+      truth(text.includes('FANTASY')&&text.includes('Fixture Receiver')&&text.includes('+10.1 PPR'),'A lineup player in another game earns a named touchdown animation');
+      await appView(lineupPage,'favorites');
+      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.textContent.includes('12.1 PPR · Week 14'));
+      if(pass===1)await screenshot(lineupPage,'fantasy-lineup');
+      await lineupPage.getByRole('button',{name:'Remove Fixture Receiver from the fantasy lineup'}).click();
+      await lineupPage.waitForFunction(()=>document.querySelector('#fantasy-lineup')?.children.length===0);
+    });
+    await fantasy.context.close();
 
     const delayed=await makeContext(),delayedPage=await delayed.context.newPage();activePage=delayedPage;
     // Use a scoreboard-only feed for the held response. The outgoing page can

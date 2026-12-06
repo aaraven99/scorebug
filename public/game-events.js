@@ -75,7 +75,7 @@ function mergePlay(previous, next) {
   for (const [key, field] of Object.entries(next)) if (field !== null && field !== undefined) value[key] = field;
   value.scores = { ...previous.scores };
   for (const side of ['away', 'home']) if (score(next.scores?.[side]) !== null) value.scores[side] = next.scores[side];
-  for (const key of ['player', 'conversionPlayer']) {
+  for (const key of ['player', 'conversionPlayer', 'passer']) {
     if (previous[key] && next[key] && previous[key].id && previous[key].id === next[key].id) {
       value[key] = { ...previous[key] };
       for (const [field, detail] of Object.entries(next[key])) if (detail !== null && detail !== undefined) value[key][field] = detail;
@@ -177,6 +177,9 @@ export function createGameEventTracker({ maxEvents = 4, scoreFallbackDelayMs = 1
       detail: play.text || '', points: part.points ?? null, playId: play.id,
       period: play.period ?? null, clock: play.clock ?? null, yardsGained: part.component === 'conversion' ? null : integer(play.yardsGained),
       player: componentPlayer(play, part, teamId),
+      passer: eventPlayer(play.passer, teamId),
+      playType: ['24', '67'].includes(play.typeId) || /^(?:Pass Reception|Passing Touchdown)$/i.test(play.type) ? 'pass'
+        : ['5', '68'].includes(play.typeId) || /^(?:Rush|Rushing Touchdown)$/i.test(play.type) ? 'rush' : null,
     };
   }
   function update({ game, details = null, contextKey = '', now = Date.now(), silent = false } = {}) {

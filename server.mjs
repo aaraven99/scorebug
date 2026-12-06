@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import scoreboardHandler from './api/scoreboard.js';
 import gameHandler from './api/game.js';
 import teamsHandler from './api/teams.js';
+import rosterHandler from './api/roster.js';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
@@ -19,6 +20,7 @@ export function createScorebugServer({ publicDir = resolve(root, 'public') } = {
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/api/scoreboard') return await scoreboardHandler(req, res);
       if (url.pathname === '/api/game') return await gameHandler(req, res);
+      if (url.pathname === '/api/roster') return await rosterHandler(req, res);
       if (url.pathname === '/api/teams') return await teamsHandler(req, res);
       if (!['GET', 'HEAD'].includes(req.method)) {
         res.writeHead(405, { Allow: 'GET, HEAD' });

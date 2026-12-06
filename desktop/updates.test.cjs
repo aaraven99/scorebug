@@ -308,3 +308,16 @@ test('normal shutdown clears timers, keeps verified install-on-quit enabled and 
   assert.equal(updater.calls, 1);
   assert.equal(states.length, count);
 });
+
+test('Mac update checks report newer stable releases without using the Windows installer', async () => {
+  const controller = new UpdateController({
+    platform: 'darwin', arch: 'arm64', currentVersion: '2.1.15', isPackaged: true,
+    createUpdater: () => { throw Error('Windows updater must not run'); },
+    checkMacRelease: async () => '2.1.16',
+  });
+  const result = await controller.checkForUpdates();
+  assert.equal(result.status, 'ready');
+  assert.equal(result.availableVersion, '2.1.16');
+  assert.match(result.downloadURL, /Apple-Silicon\.dmg$/);
+  controller.stop();
+});

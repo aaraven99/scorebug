@@ -203,3 +203,19 @@ body[data-theme="dark"] .favorite-style-chip, body[data-theme="dark"] .favorite-
 
 #multiview-add{text-decoration:none;display:inline-flex;align-items:center}
 #multiview-add[hidden]{display:none}
+
+
+.fantasy-editor { margin-bottom: 16px; }
+.fantasy-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#fantasy-count, #fantasy-status { font-size: .85rem; }
+.fantasy-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); align-items: end; gap: 10px; }
+.fantasy-controls label { display: grid; gap: 4px; }
+.fantasy-controls input, .fantasy-controls select { min-width: 0; width: 100%; }
+.fantasy-lineup { list-style: none; padding: 0; margin: 8px 0; }
+.fantasy-lineup li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fantasy-lineup small { display: block; }
+@media (max-width: 440px) {
+  .fantasy-lineup li { grid-template-columns: 1fr auto; }
+  .fantasy-lineup li > span { grid-row: 2; }
+  .fantasy-lineup button { grid-column: 2; grid-row: 1 / 3; }
+}

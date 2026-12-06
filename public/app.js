@@ -1,3 +1,5 @@
+import { mountFantasyEditor } from './fantasy-editor.js';
+import { createFantasyActivity } from './fantasy-activity.js';
 import { renderScorebug } from './scorebug.js';
 import { getScorebugStyle, DEFAULT_STYLE, styleDescription } from './scorebug-styles.js';
 import { referenceForLeague } from './sport-fixtures.js';
@@ -52,7 +54,18 @@ let directory=[], directoryLeague=null, favoriteLeague='all', favoriteAdding=fal
 const directoryStore=createFavoriteDirectoryStore({onChange:directoryChanged,leagues:SUPPORTED_LEAGUES});
 const directoryController={abort:()=>directoryStore.stop()};
 const animations=createScoreAnimations($('scorebug-preview'));
-const activity=createGameActivity({onEvents:(events,game)=>animations.enqueue(events,game),onReset:()=>animations.clear(),onDetails:()=>{renderPreview();renderHealth();}});
+const fantasyEditor = mountFantasyEditor($('fantasy-editor'), fantasyLineup => updatePreferences({ fantasyLineup }));
+const fantasy = createFantasyActivity({
+  onUpdate: (points, error) => fantasyEditor.setPoints(points, error),
+  onEvents: (events, game) => { if (!desktop) animations.enqueueFantasy(events, game); },
+});
+fantasyEditor.setLineup(preferences.fantasyLineup);
+fantasy.setLineup(preferences.fantasyLineup);
+onPreferences(next => {
+  fantasy.setLineup(next.fantasyLineup);
+  fantasyEditor.setLineup(next.fantasyLineup);
+});
+const activity=createGameActivity({onEvents:(events,game)=>animations.enqueue(desktop ? events : events.filter(event => !fantasy.matches(event)),game),onReset:()=>animations.clear(),onDetails:()=>{renderPreview();renderHealth();}});
 const league=()=>getLeague(preferences.leagueId)||getLeague('nfl');
 const sampleGame=()=>referenceForLeague(preferences.leagueId,directoryLeague===preferences.leagueId?directory:[]);
 const label=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
@@ -576,7 +589,7 @@ function renderDesktopUpdateNotice(state){
 $('desktop-update-restart').addEventListener('click',()=>$('update-restart').click());
 let disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);
 $('other-games').open=Boolean(preferences.date);
-renderPreferences();renderLiveGames();renderDirectory();loadDirectory();activity.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();
+renderPreferences();renderLiveGames();renderDirectory();loadDirectory();activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();
 let healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);
-window.addEventListener('pagehide',()=>{poller.stop();datedPoller.stop();favoritesFeed.stop();allLeagueLiveFeed.stop();activity.stop();directoryController?.abort();clearInterval(healthTimer);disposeUpdates();});
-window.addEventListener('pageshow',event=>{if(event.persisted){disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);activity.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();if(otherLiveExpanded)allLeagueLiveFeed.start(preferences.leagueId);if(favoriteGlobalStarted||$('favorite-editor').open)startFavoriteSearch();else loadDirectory();clearInterval(healthTimer);healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);}});
+window.addEventListener('pagehide',()=>{poller.stop();datedPoller.stop();favoritesFeed.stop();allLeagueLiveFeed.stop();activity.stop();fantasy.stop();directoryController?.abort();clearInterval(healthTimer);disposeUpdates();});
+window.addEventListener('pageshow',event=>{if(event.persisted){disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();if(otherLiveExpanded)allLeagueLiveFeed.start(preferences.leagueId);if(favoriteGlobalStarted||$('favorite-editor').open)startFavoriteSearch();else loadDirectory();clearInterval(healthTimer);healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);}});

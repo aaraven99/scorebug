@@ -98,6 +98,22 @@
         <div class="view-heading"><div><p class="eyebrow">YOUR SHORTCUTS</p><h1>Favorites</h1><p>Your teams and leagues, ready when a game starts.</p></div></div>
         <section class="favorite-leagues" aria-labelledby="favorite-leagues-title"><div><p class="eyebrow">QUICK SWITCH</p><h2 id="favorite-leagues-title">Favorite leagues</h2></div><div id="favorite-league-picks" class="favorite-league-picks" aria-label="Favorite leagues"></div><p id="favorite-leagues-empty">Star a league in Watch to keep a quick shortcut here.</p><p id="league-favorites-status" class="sr-only" role="status" aria-live="polite"></p></section>
         <section class="favorites-section" aria-labelledby="favorites-title"><div class="live-games-heading"><div><p class="eyebrow">YOUR TEAMS</p><h2 id="favorites-title">Favorite teams <span id="favorites-count"></span></h2></div><button id="favorite-editor-toggle" type="button" class="secondary-button" aria-expanded="false" aria-controls="favorite-editor">Add team</button></div><div id="favorite-chips" class="favorite-chips" aria-label="Saved favorite teams"></div><details id="favorite-editor"><summary class="sr-only">Add a team or competitor</summary><div class="favorite-editor-controls"><label>Search teams or competitors<input type="search" id="favorite-search" placeholder="Chicago Bears…" autocomplete="off" aria-controls="favorite-results"></label><label>Filter by sport<select id="favorite-league-select"><option value="all">All sports</option></select></label></div><ul id="favorite-results" class="favorite-results" aria-label="Matching teams"></ul><p id="favorite-directory-status" class="small-note" role="status" aria-live="polite"></p><button id="favorite-retry" type="button" class="secondary-button" hidden>Try loading teams again</button><details id="favorite-coverage" class="favorite-coverage" hidden><summary id="favorite-coverage-summary"></summary><ul id="favorite-coverage-list"></ul></details></details></section>
+        <section id="fantasy-editor" class="settings-block fantasy-editor" aria-labelledby="fantasy-title">
+          <div class="fantasy-heading"><h2 id="fantasy-title">NFL fantasy lineup</h2><span id="fantasy-count"></span></div>
+          <p>Add quarterbacks, running backs, receivers, and tight ends for touchdown and big-play alerts in Watch and the floating scorebug.</p>
+          <div class="fantasy-controls">
+            <label>Team <select id="fantasy-team"><option value="">Choose an NFL team</option></select></label>
+            <label>Find a player <input id="fantasy-search" type="search" placeholder="Player name"></label>
+            <label>Player <select id="fantasy-player"><option value="">Choose a team first</option></select></label>
+            <button id="fantasy-add" type="button" class="primary-button" disabled>Add player</button>
+          </div>
+          <p id="fantasy-status" role="status"></p>
+          <button id="fantasy-retry" type="button" class="text-button" hidden>Retry roster</button>
+          <p id="fantasy-feed-status" class="small-note" hidden>Scores are delayed. Showing the last reported points.</p>
+          <p id="fantasy-empty" class="small-note">Your lineup is empty.</p>
+          <ul id="fantasy-lineup" class="fantasy-lineup"></ul>
+          <p class="small-note">Points use reported ESPN stats with full PPR and four-point passing touchdowns. Custom league rules and bonuses are excluded.</p>
+        </section>
       </section>
 
       <section id="view-settings" class="app-view settings-view" role="tabpanel" aria-labelledby="tab-settings" data-app-panel="settings" hidden>
