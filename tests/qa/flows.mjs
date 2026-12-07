@@ -287,9 +287,13 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       const centerPromise=context.waitForEvent('page');await page.locator('#game-center-button').click();const center=await centerPromise;await center.waitForLoadState('domcontentloaded');await waitBoard(center,'#center-scorebug svg','nfl');
       const fieldColor=()=>center.locator('.mini-field .field-turf-base').evaluate(node=>node.getAttribute('style').slice(5));
       await center.locator('.mini-field').waitFor();
+      const football=fixtureForLeague('nfl',{directories});
+      await center.waitForFunction(abbreviation=>document.querySelector('.mini-field')?.getAttribute('aria-label')?.startsWith(`${abbreviation} ball at`),football.away.abbreviation,{timeout:12000});
       const awayColor=await fieldColor();
-      net.modes.nfl='home-possession';await center.locator('#center-refresh').click();
-      await center.waitForFunction(color=>document.querySelector('.mini-field .field-turf-base')?.getAttribute('style')?.slice(5)!==color,awayColor);
+      net.modes.nfl='home-possession';const homePossessionResponse=center.waitForResponse(response=>{const url=new URL(response.url());return response.ok()&&url.pathname==='/api/scoreboard'&&(url.searchParams.get('league')||'nfl')==='nfl';},{timeout:12000});await center.locator('#center-refresh').click();
+      const refreshedFootball=await(await homePossessionResponse).json();equal(refreshedFootball.games?.[0]?.possessionTeamId,football.home.id,'The refreshed fixture reports home possession');
+      await center.waitForFunction(abbreviation=>document.querySelector('.mini-field')?.getAttribute('aria-label')?.startsWith(`${abbreviation} ball at`),football.home.abbreviation,{timeout:12000});
+      await center.waitForFunction(color=>document.querySelector('.mini-field .field-turf-base')?.getAttribute('style')?.slice(5)!==color,awayColor,{timeout:12000});
       const homeColor=await fieldColor();truth(homeColor && awayColor!==homeColor);
       net.modes.nfl='no-possession';await center.locator('#center-refresh').click();
       await center.locator('.field-unavailable').waitFor();
