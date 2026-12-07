@@ -316,9 +316,12 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
       await page.waitForFunction(expected=>JSON.parse(localStorage.getItem('scorebug.preferences.v2')||'{}').floatingGames?.length===expected,slots.indexOf(slot)+1);
     }
     equal((await prefs(page)).floatingGames.map(slot=>[slot.leagueId,slot.gameId]),slots.map(slot=>[slot.leagueId,slot.gameId]));
+    await page.evaluate(async()=>{await(await import('/score-client.js')).updatePreferences({floatingGames:[]});});
     const widget=await context.newPage();
     try{
       await widget.goto(new URL('/widget.html',page.url()).href);
+      await widget.waitForFunction(()=>Boolean(document.querySelector('.widget-board > svg.scorebug')));
+      await page.evaluate(async floatingGames=>{await(await import('/score-client.js')).updatePreferences({floatingGames});},slots);
       await widget.waitForFunction(count=>document.querySelectorAll('.floating-game-card svg.scorebug').length===count,slots.length);
       const rendered=await widget.locator('.floating-game-card svg.scorebug').evaluateAll(nodes=>nodes.map(svg=>({leagueId:svg.dataset.leagueId,gameId:svg.dataset.gameId,custom:Boolean(svg.dataset.customScorebug)})));
       equal(rendered.map(item=>[item.leagueId,item.gameId]),slots.map(slot=>[slot.leagueId,slot.gameId]));

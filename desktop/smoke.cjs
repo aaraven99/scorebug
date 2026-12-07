@@ -625,6 +625,7 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
             const r=svg.getBoundingClientRect();return {id:svg.dataset.gameId,x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};
           })}))()`);
           assert.equal(floatingLayout.cards.length,4);
+          assert.equal(await evaluate("document.querySelector('.widget-board').children.length"),4,'The previous single-game SVG must be removed before the four-card grid is laid out');
           for(const card of floatingLayout.cards)assert.ok(card.width>0&&card.height>0&&card.x>=0&&card.right<=floatingLayout.viewport.width+1&&card.y>=0&&card.bottom<=floatingLayout.viewport.height+1,JSON.stringify(card));
           fs.writeFileSync(path.join(evidenceDir,'native-floating-four-games.png'),(await widget.webContents.capturePage()).toPNG());
           check('The snapped desktop widget resizes and renders a saved four-game NFL, NBA and college football board');

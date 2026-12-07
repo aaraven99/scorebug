@@ -84,6 +84,10 @@ function fitBoard() {
 
 function renderFloatingGames(){
   const slots=preferences.floatingGames||[];
+  // The previous single-game SVG is a direct grid child. Remove it before
+  // laying out the card wrappers, or native single-to-multi transitions add
+  // an extra invisible row that pushes the saved games outside the window.
+  for(const child of [...board.children])if(!child.classList.contains('floating-game-card'))child.remove();
   board.dataset.multi=String(slots.length>1);board.dataset.count=String(slots.length);
   board.setAttribute('aria-label',slots.length>1?'Multiple floating scorebugs':'Floating scorebug');
   const wanted=new Set(slots.map(slot=>`${slot.leagueId}/${slot.gameId}/${slot.date||'current'}`));
