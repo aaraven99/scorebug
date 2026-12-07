@@ -89,7 +89,7 @@ export async function verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engi
     equal((await prefs(page)).favorites,[],'A second removal and rapid sport/style changes keep both teams removed');
     gestureTrace=await page.evaluate(()=>{window.__qaFavoriteGestureMeasure('after-removals');window.__qaStopFavoriteGestureTrace();return window.__qaFavoriteGestureTrace();});
     await page.reload({waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>document.querySelector('#league-select')?.options.length===2);
+    await page.waitForFunction(()=>document.querySelector('#league-select')?.options.length===3);
     const restored=await prefs(page);
     equal(restored.favorites,[],'Both removals persist after reload');
     equal([restored.leagueId,restored.styleId],['nfl','nfl-blades'],'The requested sport and style persist with the removals');
@@ -248,9 +248,9 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
     await page.locator('#all-styles').check();await page.locator('#favorite-styles-only').uncheck();
     await page.locator('#style-search').fill('Blades');
     equal(await page.locator('.style-card').count(),1);equal(await page.locator('.style-card').getAttribute('data-style-id'),'nfl-blades');
-    await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
+    await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),1);
     await page.locator('#all-styles').check();await page.locator('#style-search').fill('zz-no-style-qa');equal(await page.locator('.style-card').count(),0);
-    await page.locator('.style-gallery-empty button').click();equal(await page.locator('.style-card').count(),SCOREBUG_STYLES.length);
+    await page.locator('.style-gallery-empty button').click();equal(await page.locator('.style-card').count(),1);
     await page.locator('#style-browser-close').click();
   });
 
@@ -258,8 +258,81 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
     const old=new URL('/?league=f1&style=f1-rounded-tower&game=f1:123',page.url());
     await page.goto(old.href);
     await waitBoard(page,'#scorebug-preview svg.scorebug','nfl','nfl-blades');
-    equal(await page.locator('#league-select option').evaluateAll(nodes=>nodes.map(node=>node.value)),['nfl','nba']);
+    equal(await page.locator('#league-select option').evaluateAll(nodes=>nodes.map(node=>node.value)),['nfl','nba','cfb']);
     equal((await prefs(page)).gameId,null);
+  });
+
+  await check(`p${pass}:custom-scorebug-create-save-export-import-and-reload`,async()=>{
+    await choose('nfl','nfl-blades');await appView(page,'styles');
+    await page.locator('#custom-design-name').fill('Night Shift');
+    await page.locator('#custom-panel-mode').selectOption('custom');
+    await page.locator('#custom-away-color').fill('#14304a');
+    await page.locator('#custom-home-color').fill('#004c45');
+    await page.locator('#custom-background-color').fill('#111820');
+    await page.locator('#custom-accent-color').fill('#f4c95d');
+    await page.locator('#custom-shape').selectOption('rounded');
+    await page.locator('#custom-font').selectOption('mono');
+    await page.locator('#custom-show-logos').uncheck();
+    await page.locator('#custom-design-create').click();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('scorebug.custom-scorebugs.v1')||'{}').designs?.length===1);
+    const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('scorebug.custom-scorebugs.v1')));
+    const original=stored.designs[0];
+    equal([original.name,original.panelMode,original.homeColor,original.shape,original.font,original.showLogos],['Night Shift','custom','#004c45','rounded','mono',false]);
+    const preview=page.locator('#custom-design-preview svg[data-custom-scorebug]');await preview.waitFor();
+    truth(await preview.locator('.custom-team-mark').count()===2,'The preview replaces team logos with initials when logos are hidden');
+    await appView(page,'watch');
+    await waitBoard(page,'#scorebug-preview svg.scorebug','nfl','nfl-blades');
+    const active=page.locator('#scorebug-preview svg[data-custom-scorebug]');await active.waitFor();
+    truth((await active.locator('style').textContent()).includes('fill:#004c45!important'),'The saved home color is used in the live preview');
+    await appView(page,'styles');
+    const downloadPromise=page.waitForEvent('download');await page.locator('#custom-design-export').click();
+    equal((await downloadPromise).suggestedFilename(),'night-shift.json','A saved design exports as a shareable JSON file');
+    await page.locator('#custom-design-import').setInputFiles({name:'night-shift.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:1,design:original}))});
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('scorebug.custom-scorebugs.v1')||'{}').designs?.length===2);
+    truth(await page.locator('#custom-design-select option').evaluateAll(options=>options.some(option=>option.textContent==='Night Shift')),'The imported design appears in the saved designs list');
+    if(pass===1)await screenshot(page,'custom-scorebug-editor');
+    await page.reload();await waitBoard(page,'#scorebug-preview svg.scorebug','nfl','nfl-blades');
+    const persisted=await page.evaluate(()=>JSON.parse(localStorage.getItem('scorebug.custom-scorebugs.v1')));
+    equal(persisted.designs.length,2,'Both the original and imported design persist after reload');
+    equal(persisted.designs.find(item=>item.id===persisted.activeId)?.name,'Night Shift','The active custom look is restored after reload');
+    truth(await page.locator('#scorebug-preview svg[data-custom-scorebug]').count()===1,'The restored custom look is visible in Watch');
+  });
+
+  await check(`p${pass}:floating-snap-board-adds-four-games-and-refreshes-all-leagues`,async()=>{
+    const slots=[
+      {leagueId:'nfl',gameId:fixtureForLeague('nfl',{directories}).id},
+      {leagueId:'nba',gameId:fixtureForLeague('nba',{directories}).id},
+      {leagueId:'cfb',gameId:fixtureForLeague('cfb',{directories}).id},
+      {leagueId:'nfl',gameId:fixtureForLeague('nfl',{directories,index:1,variant:'scheduled'}).id},
+    ];
+    await page.evaluate(async()=>{await(await import('/score-client.js')).updatePreferences({floatingGames:[]});});
+    for(const slot of slots){
+      await appView(page,'watch');await page.selectOption('#league-select',slot.leagueId);
+      await waitBoard(page,'#scorebug-preview svg.scorebug',slot.leagueId,'nfl-blades');
+      if(!await page.locator('#other-games').evaluate(node=>node.open))await page.locator('#other-games > summary').click();
+      await page.selectOption('#game-select',slot.gameId);
+      await page.waitForFunction(id=>document.querySelector('#scorebug-preview svg')?.dataset.gameId===id,slot.gameId);
+      await page.locator('#floating-board-add').click();
+      await page.waitForFunction(expected=>JSON.parse(localStorage.getItem('scorebug.preferences.v2')||'{}').floatingGames?.length===expected,slots.indexOf(slot)+1);
+    }
+    equal((await prefs(page)).floatingGames.map(slot=>[slot.leagueId,slot.gameId]),slots.map(slot=>[slot.leagueId,slot.gameId]));
+    const widget=await context.newPage();
+    try{
+      await widget.goto(new URL('/widget.html',page.url()).href);
+      await widget.waitForFunction(count=>document.querySelectorAll('.floating-game-card svg.scorebug').length===count,slots.length);
+      const rendered=await widget.locator('.floating-game-card svg.scorebug').evaluateAll(nodes=>nodes.map(svg=>({leagueId:svg.dataset.leagueId,gameId:svg.dataset.gameId,custom:Boolean(svg.dataset.customScorebug)})));
+      equal(rendered.map(item=>[item.leagueId,item.gameId]),slots.map(slot=>[slot.leagueId,slot.gameId]));
+      truth(rendered.every(item=>item.custom),'The saved custom design is applied in the floating board');
+      await widget.setViewportSize({width:736,height:245});
+      await widget.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      if(pass===1)await screenshot(widget,'floating-four-game-board');
+      const bounds=await widget.locator('.floating-game-card svg.scorebug').evaluateAll(nodes=>nodes.map(node=>{const rect=node.getBoundingClientRect();return{x:rect.x,y:rect.y,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height};}));
+      equal(bounds.length,4);for(const rect of bounds)truth(rect.width>0&&rect.height>0&&rect.x>=0&&rect.right<=736&&rect.y>=0&&rect.bottom<=245,`Every saved game stays inside the snapped multi-game view: ${JSON.stringify(rect)}`);
+      const before=new Map(['nfl','nba','cfb'].map(id=>[id,net.requests.filter(request=>request.kind==='scoreboard'&&request.leagueId===id).length]));
+      await widget.locator('.widget-root').hover();await widget.getByRole('button',{name:'Refresh now'}).click();await widget.waitForTimeout(180);
+      for(const leagueId of before.keys())truth(net.requests.filter(request=>request.kind==='scoreboard'&&request.leagueId===leagueId).length>before.get(leagueId),`Refresh checks the ${leagueId.toUpperCase()} floating feed`);
+    }finally{await widget.close();}
+    await page.evaluate(async()=>{await(await import('/score-client.js')).updatePreferences({floatingGames:[]});});
   });
 
   await check(`p${pass}:main-phone-layout-and-standby-entry`,async()=>{

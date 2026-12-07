@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCOREBUG_STYLES } from '../public/scorebug-styles.js';
-import { LEAGUES } from '../public/sports.js';
+import { SCOREBUG_STYLES, SUPPORTED_SCOREBUG_STYLES } from '../public/scorebug-styles.js';
+import { SUPPORTED_LEAGUES } from '../public/sports.js';
 import { normalizeFavoriteLeagueIds, normalizeFavoriteStyleIds, normalizePreferencePatch } from '../public/preferences-model.js';
 
 test('favorite styles normalize known catalog IDs in saved order without changing the input',()=>{
@@ -21,9 +21,11 @@ test('starring scorebug styles is an independent preference patch',()=>{
 });
 
 test('favorite leagues normalize supported league IDs, deduplicate, and preserve their order',()=>{
+  assert.deepEqual(SUPPORTED_LEAGUES.map(league=>league.id),['nfl','nba','cfb']);
+  assert.deepEqual(SUPPORTED_SCOREBUG_STYLES.map(style=>style.id),['nfl-blades']);
   const input=['nba','nfl','nba','unknown','NBA',null,{},42];
   assert.deepEqual(normalizeFavoriteLeagueIds(input),['nba','nfl']);
-  assert.deepEqual(normalizeFavoriteLeagueIds(LEAGUES.map(league=>league.id)),['nfl','nba']);
+  assert.deepEqual(normalizeFavoriteLeagueIds(SUPPORTED_LEAGUES.map(league=>league.id)),['nfl','nba','cfb']);
   for(const value of [undefined,null,{},'nba',42])assert.deepEqual(normalizeFavoriteLeagueIds(value),[]);
   assert.deepEqual(normalizePreferencePatch({favoriteLeagueIds:['nhl','mlb','nhl','invalid']}),{favoriteLeagueIds:[]});
   assert.deepEqual(normalizePreferencePatch({darkMode:true}),{darkMode:true});

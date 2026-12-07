@@ -48,6 +48,25 @@ test('all sizes reserve unscaled toolbar room and the complete status badge', ()
   assert.deepEqual(widgetSize(1.8, 'vertical'), { width: 288, height: 565 });
 });
 
+test('floating boards size for up to four games in horizontal and side snaps', () => {
+  assert.deepEqual(widgetSize(1, 'horizontal', null, null, 1), { width: 520, height: 176 });
+  const horizontalTwo = widgetSize(1, 'horizontal', null, null, 2);
+  const horizontalFour = widgetSize(1, 'horizontal', null, null, 4);
+  const verticalFour = widgetSize(1, 'vertical', null, null, 4);
+  assert.equal(horizontalTwo.width, 720);
+  assert.equal(horizontalFour.width, 720);
+  assert.ok(horizontalFour.height > horizontalTwo.height, 'Two rows reserve room for four side-by-side cards');
+  assert.equal(verticalFour.width, 160);
+  assert.ok(verticalFour.height > widgetSize(1, 'vertical', null, null, 2).height, 'Side snaps stack all four cards vertically');
+  const area = { x: -1920, y: 60, width: 1920, height: 1000 };
+  for (const orientation of ['horizontal', 'vertical']) for (const count of [2, 3, 4]) {
+    const size = widgetSize(1.8, orientation, area, null, count);
+    const bounds = anchorBounds('bottom-center', size, area);
+    assert.ok(bounds.x >= area.x && bounds.y >= area.y);
+    assert.ok(bounds.x + bounds.width <= area.x + area.width && bounds.y + bounds.height <= area.y + area.height);
+  }
+});
+
 test('native F1 sizing uses the public row layout and reserves the entire classification plus badge', async () => {
   const { scorebugDimensions, renderScorebug } = await import('../public/scorebug.js');
   const { widgetPopupSize } = await import('../public/widget-layout.js');

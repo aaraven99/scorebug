@@ -34,7 +34,7 @@ Normally, use the Playwright browser installed above. `SCOREBUG_QA_CHROMIUM_EXEC
 
 ## What the counts mean
 
-The full renderer catalog matrix has **30 leagues × 84 styles × 2 orientations × 3 complete passes = 15,120 cases**. Every case is rendered at three widths, for **45,360 layout trials**:
+The full historical renderer regression matrix has **30 league fixtures × 84 catalog designs × 2 orientations × 3 complete passes = 15,120 cases**. This exercises the full renderer library even though the app currently exposes only NFL, NBA, college football, and Blades. Every case is rendered at three widths, for **45,360 layout trials**:
 
 | Orientation | Widths |
 | --- | --- |
@@ -45,9 +45,9 @@ All three passes repeat the same combinations and widths. A pass is not just a d
 
 The browser measures real layout after loading the bundled fonts. It checks game, league, style and orientation identifiers; SVG references; keyboard-accessible detail targets; finite geometry; text staying within the SVG; score, clock and sport-specific situation labels; classification order; critical logo/score/caption/possession/name/gap overlaps; and timeout corners staying inside visible team panels. Logo checks use the visible artwork bounds. Text overlap checks use actual glyph measurements, so empty font padding is not mistaken for a collision. Critical text colors are checked against the actual painted background, with outlined text handled separately.
 
-The interaction suite uses actual controls to select NFL, NBA, and Blades in Chromium and WebKit. Both engines also check that older league and style links fall back to the current choices. The exhaustive renderer matrix runs in Chromium. Reports count renders, workflows, and assertions individually.
+The interaction suite uses actual controls to select NFL, NBA, and college football, and confirms Blades is the only selectable built-in scorebug in Chromium and WebKit. Both engines also check that older league and style links fall back to the current choices. The exhaustive historical renderer matrix runs in Chromium. Reports count renders, workflows, and assertions individually.
 
-Each pass also covers favorite styles, team favorites, global search, saved settings, shared pop-out preferences, side layout, the full racing grid, Game Center, every supported sport's demo menu, animation entry and exit, failed feeds, stale snapshots, recovery, and listener/timer stability. All demo kinds must enter and complete a real CSS exit. Natural timeout is checked separately without shortening its hold.
+Each pass also covers favorite styles, team favorites, global search, saved settings, shared pop-out preferences, side layout, the full racing grid, Game Center, supported sports' demo menus, animation entry and exit, failed feeds, stale snapshots, recovery, and listener/timer stability. It saves and reloads a custom design, exports and reimports its JSON, then adds four NFL/NBA/college football games to the floating snap and verifies each feed can refresh. All demo kinds must enter and complete a real CSS exit. Natural timeout is checked separately without shortening its hold.
 
 Rapid real selections and immediate reloads also check the shared URL updater in settings, Game Center and pop-outs. The related unit tests cover Safari history throttling, explicit shared links and cache-quota recovery. User choices can evict only the disposable directory and scoreboard caches when an actual quota error occurs; blocked storage still reports a failed save.
 
@@ -57,11 +57,11 @@ An image-failure scenario aborts the actual remote logo requests, checks that th
 
 A separate favorite-removal check holds a real logo request and first requires the page to finish loading while that image is still pending. It presses Remove, then fails the image request. The button must keep its exact bounds and the original pointer release must remove the favorite. The check also verifies a second removal and saved preferences after a reload; its diagnostics retain scroll and layout measurements if the gesture fails. Decorative favorite logos load independently of the page so a slow logo cannot postpone reload scroll restoration until the middle of a click.
 
-The team-search corpus is in `tests/fixtures/directory-audit/`. The report lists the source coverage and number of available teams or competitors for each league. Every available name is searched globally and within its league using the real browser search module. The UI adds a representative favorite from each of the two supported leagues. An event entrant list is not called a complete worldwide athlete directory, and an empty provider directory is not filled with invented entrants for this coverage count.
+The team-search corpus is in `tests/fixtures/directory-audit/`. The report lists the source coverage and number of available teams or competitors for each league. Every available name is searched globally and within its league using the real browser search module. The UI adds a representative favorite from each of the three supported leagues. An event entrant list is not called a complete worldwide athlete directory, and an empty provider directory is not filled with invented entrants for this coverage count.
 
 ## Multiview
 
-Desktop checks add games from Watch, verify separate scorebugs, and reload the saved board. Game Center checks follow a possession change and the home-color fallback. Phone checks use portrait and landscape viewports, including a small 320 × 568 screen and its landscape counterpart. They exercise four independent cards, saved choices, remove/add, hiding controls, keyboard recovery, dimming, pooled polling, page hide/show, and visibility changes.
+Desktop checks add games from Watch, verify separate scorebugs, and reload the saved Multiview board. The snapped floating window also saves four games from multiple supported leagues, lays them out at a compact size, and refreshes their independent league feeds. Game Center checks follow a possession change and the home-color fallback. Phone checks use portrait and landscape viewports, including a small 320 × 568 screen and its landscape counterpart. They exercise four independent cards, saved choices, remove/add, hiding controls, keyboard recovery, dimming, pooled polling, page hide/show, and visibility changes.
 
 Quiet landscape is checked for all four cards fitting on the screen. A short portrait display may scroll vertically to keep the cards readable; the checks still reject horizontal overflow and content escaping its card.
 

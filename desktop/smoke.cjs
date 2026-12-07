@@ -551,9 +551,11 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
           window.fetch = async (...args) => {
             const url = new URL(typeof args[0] === 'string' || args[0] instanceof URL ? args[0] : args[0].url, document.baseURI);
             const leagueId = url.searchParams.get('league') || 'nfl';
-            if (url.origin === location.origin && url.pathname === '/api/scoreboard' && leagueId === 'nba' && url.searchParams.get('date') === '${fixtureDate}') {
-              const game = { ...referenceForLeague(leagueId), id: leagueId + ':401000002' };
-              return new Response(JSON.stringify({leagueId,games:[game],fetchedAt:new Date().toISOString(),feedStatus:'live',sourceId:'native-smoke'}),{status:200,headers:{'content-type':'application/json'}});
+            if (url.origin === location.origin && url.pathname === '/api/scoreboard' && ['nba','nfl','cfb'].includes(leagueId) && url.searchParams.get('date') === '${fixtureDate}') {
+              const first = { ...referenceForLeague(leagueId), id: leagueId === 'nfl' ? '401000002' : leagueId + ':401000002' };
+              const games = [first];
+              if (leagueId === 'nfl') games.push({ ...referenceForLeague(leagueId), id: '401000003', away:{...first.away,score:10},home:{...first.home,score:14} });
+              return new Response(JSON.stringify({leagueId,games,fetchedAt:new Date().toISOString(),feedStatus:'live',sourceId:'native-smoke'}),{status:200,headers:{'content-type':'application/json'}});
             }
             if (url.origin === location.origin && url.pathname === '/api/game' && leagueId === 'nba' && url.searchParams.get('date') === '${fixtureDate}') {
               return new Response(JSON.stringify({error:'Native geometry fixture has no play-by-play.'}),{status:503,headers:{'content-type':'application/json'}});
@@ -602,9 +604,33 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
             await waitFor('Alternate-style native child closes',()=>!getDetails(),3000);
           }
           check('NBA Blades preserves native team and comparison hover geometry at side and corner positions');
+          const floatingGames=[
+            {leagueId:'nfl',gameId:'401000002',date:fixtureDate},
+            {leagueId:'nba',gameId:'nba:401000002',date:fixtureDate},
+            {leagueId:'cfb',gameId:'cfb:401000002',date:fixtureDate},
+            {leagueId:'nfl',gameId:'401000003',date:fixtureDate}
+          ];
+          await evaluate(`window.scorebugDesktop.setPreferences(${JSON.stringify({leagueId:'nfl',date:fixtureDate,gameId:null,orientation:'horizontal',anchor:'bottom-center',scale:1,floatingGames})})`);
+          await waitFor('Floating snap displays four saved games across NFL, NBA and college football',()=>evaluate(`(() => {
+            const cards=[...document.querySelectorAll('.floating-game-card svg.scorebug')];
+            return cards.length===4 && cards.map(svg=>svg.dataset.gameId).join(',')==='401000002,nba:401000002,cfb:401000002,401000003';
+          })()`),7000);
+          const floatingState=await evaluate('window.scorebugDesktop.getState()');
+          assert.deepEqual(floatingState.preferences.floatingGames,floatingGames);
+          assert.equal(floatingState.preferences.anchor,'bottom-center');
+          const floatingBounds=widget.getBounds();
+          assert.ok(floatingBounds.width>=700,`A horizontal floating board should expand for four games: ${JSON.stringify(floatingBounds)}`);
+          assert.ok(floatingBounds.height>200,`A two-row floating board reserves its lower row: ${JSON.stringify(floatingBounds)}`);
+          const floatingLayout=await evaluate(`(() => ({viewport:{width:innerWidth,height:innerHeight},cards:[...document.querySelectorAll('.floating-game-card svg.scorebug')].map(svg=>{
+            const r=svg.getBoundingClientRect();return {id:svg.dataset.gameId,x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};
+          })}))()`);
+          assert.equal(floatingLayout.cards.length,4);
+          for(const card of floatingLayout.cards)assert.ok(card.width>0&&card.height>0&&card.x>=0&&card.right<=floatingLayout.viewport.width+1&&card.y>=0&&card.bottom<=floatingLayout.viewport.height+1,JSON.stringify(card));
+          fs.writeFileSync(path.join(evidenceDir,'native-floating-four-games.png'),(await widget.webContents.capturePage()).toPNG());
+          check('The snapped desktop widget resizes and renders a saved four-game NFL, NBA and college football board');
         } finally {
           await evaluate('window.fetch=window.__smokeOriginalFetch; delete window.__smokeOriginalFetch; void 0;');
-          await evaluate('window.scorebugDesktop.setPreferences({leagueId:"nfl",styleId:"nfl-blades",gameId:null,date:null,anchor:"bottom-center",scale:1,racingRows:6})');
+          await evaluate('window.scorebugDesktop.setPreferences({leagueId:"nfl",styleId:"nfl-blades",gameId:null,date:null,floatingGames:[],anchor:"bottom-center",scale:1,racingRows:6})');
         }
         const compactBounds = widget.getBounds();
         const compactPreferences = (await evaluate('window.scorebugDesktop.getState()')).preferences;

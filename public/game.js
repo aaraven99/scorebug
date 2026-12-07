@@ -13,6 +13,7 @@ import { latestPlayText, comparisonMarkup, insightsMarkup, quarterMarkup, playsM
 import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
 import { multiviewURL } from './standby-model.js';
 import { leagueLogoPath } from './league-assets.js';
+import { readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
 
 const $ = (id) => document.getElementById(id);
 const bridge = window.scorebugDesktop;
@@ -22,6 +23,7 @@ let summaryState = { data: null, error: null, loading: false };
 let currentGame = null, currentContext = null, noticeTimer, healthTimer;
 let nativeFullscreen = false;
 let centerStyleFavoritesKey;
+let customTheme=customScorebugTheme(readCustomScorebugState());
 
 function renderStyleOptions() {
   const key = JSON.stringify(preferences.favoriteStyleIds);
@@ -87,10 +89,10 @@ function render() {
   const title = game ? isClassification ? game.name || game.sessionName || 'Event' : `${game.away.name} at ${game.home.name}` : snapshot.loading ? 'Finding your game…' : 'No game selected';
   text('center-title', title);
   document.title = game ? `${gameLabel(game)} — Game center` : 'Game center — Scorebug';
-  const board = game ? renderScorebug(game, { idPrefix: 'game-center', styleId:preferences.styleId, racingRows:preferences.racingRows, orientation: 'horizontal', interactive: false, stale: scoreDelayed || game.timingStale }) : `<p class="empty-note">${snapshot.loading ? 'Connecting to the live feed…' : snapshot.error ? 'Unable to reach the feed. Reconnecting automatically.' : 'Choose Automatic to find a current game.'}</p>`;
+  const board = game ? renderScorebug(game, { idPrefix: 'game-center', styleId:preferences.styleId, customTheme, racingRows:preferences.racingRows, orientation: 'horizontal', interactive: false, stale: scoreDelayed || game.timingStale }) : `<p class="empty-note">${snapshot.loading ? 'Connecting to the live feed…' : snapshot.error ? 'Unable to reach the feed. Reconnecting automatically.' : 'Choose Automatic to find a game.'}</p>`;
   updateMarkup($('center-scorebug'), board); animations.attach('horizontal');
   const sticky=$('sticky-scorebar');
-  updateMarkup($('sticky-scorebug'),game?renderScorebug(game,{idPrefix:'game-center-sticky',styleId:preferences.styleId,racingRows:preferences.racingRows,orientation:'horizontal',interactive:false,stale:scoreDelayed||game.timingStale}):'');
+  updateMarkup($('sticky-scorebug'),game?renderScorebug(game,{idPrefix:'game-center-sticky',styleId:preferences.styleId,customTheme,racingRows:preferences.racingRows,orientation:'horizontal',interactive:false,stale:scoreDelayed||game.timingStale}):'');
   sticky.hidden=!game||window.scrollY<240;
   text('center-status', game ? [game.status, game.broadcast, game.venue].filter(Boolean).join(' · ') : 'The last received score stays visible if a feed is interrupted.');
   $('center-league-select').value = preferences.leagueId;
@@ -139,6 +141,7 @@ function update() {
 }
 const poller = new ScoreboardPoller({ leagueId:preferences.leagueId, date: preferences.date, onUpdate: (next) => { snapshot = next; update(); } });
 onPreferences((next) => { const old = preferences; preferences = next; if (old.date !== next.date || old.leagueId !== next.leagueId) poller.setContext({date:next.date,leagueId:next.leagueId}); update(); });
+listenCustomScorebugState(next=>{customTheme=customScorebugTheme(next);render();});
 function choose(patch) {
   return updatePreferences(patch,{updateURL:true});
 }

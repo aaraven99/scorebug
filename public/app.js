@@ -18,6 +18,7 @@ import { createFavoritesFeed } from './favorites.js';
 import { createAllLeagueLiveFeed } from './live-leagues.js';
 import { createFavoriteDirectoryStore, favoriteFromTeam, favoriteSearchKey, favoriteTeamKey, searchFavoriteTeams } from './favorite-search.js';
 import { multiviewURL } from './standby-model.js';
+import { DEFAULT_CUSTOM_SCOREBUG, normalizeCustomScorebugState, readCustomScorebugState, saveCustomScorebugState, createCustomScorebugId, customScorebugTheme, broadcastCustomScorebugState, listenCustomScorebugState, MAX_CUSTOM_SCOREBUGS } from './custom-scorebugs.js';
 import { widgetPopupSize } from './widget-layout.js';
 import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
 import { initializePreferences, getPreferences, updatePreferences, onPreferences, selectGame, activeGames, ScoreboardPoller, feedIsStale, checkedAgo, gameLabel } from './score-client.js';
@@ -46,6 +47,9 @@ function closeStyleBrowser({restoreFocus=false}={}){
 }
 let preferences = await initializePreferences();
 if (!getLeague(preferences.leagueId)) preferences = await updatePreferences({leagueId:'nfl',gameId:null});
+let customStorage=null;try{customStorage=localStorage;}catch{}
+let customState=readCustomScorebugState(customStorage),customTheme=customScorebugTheme(customState),customDraft=null;
+listenCustomScorebugState(next=>{customState=next;customTheme=customScorebugTheme(next);renderDesigner();renderPreview();});
 let snapshot = {data:null,error:null,loading:true}, currentSnapshot=snapshot, datedSnapshot=snapshot;
 let reference=false, demoReference=false, demoSequence=0, previewContext=null, pipWindow=null, toastTimer, renderedSvg='', lastFavorites='', galleryKey='';
 let favoriteStylesKey=null, favoriteLeaguesKey=null, galleryFavoritesKey='', styleFavoriteWrite=Promise.resolve(), leagueFavoriteWrite=Promise.resolve();
@@ -165,6 +169,73 @@ function renderStyleFavorites(){
   for(const button of $('favorite-style-picks').querySelectorAll('[data-pick-style]')){
     const active=button.dataset.pickStyle===selected.id;button.setAttribute('aria-pressed',String(active));button.parentElement.dataset.selected=String(active);
   }
+}
+function readCustomDesignForm(id=customState.activeId||createCustomScorebugId()){
+  return normalizeCustomScorebugState({designs:[{
+    ...DEFAULT_CUSTOM_SCOREBUG,id,name:$('custom-design-name').value,
+    panelMode:$('custom-panel-mode').value,awayColor:$('custom-away-color').value,homeColor:$('custom-home-color').value,
+    backgroundColor:$('custom-background-color').value,accentColor:$('custom-accent-color').value,textColor:$('custom-text-color').value,
+    shape:$('custom-shape').value,font:$('custom-font').value,showLogos:$('custom-show-logos').checked,
+  }]}).designs[0];
+}
+function applyCustomDesignForm(value){
+  const design=value||DEFAULT_CUSTOM_SCOREBUG;
+  $('custom-design-name').value=design.name;$('custom-panel-mode').value=design.panelMode;
+  $('custom-away-color').value=design.awayColor;$('custom-home-color').value=design.homeColor;
+  $('custom-background-color').value=design.backgroundColor;$('custom-accent-color').value=design.accentColor;$('custom-text-color').value=design.textColor;
+  $('custom-shape').value=design.shape;$('custom-font').value=design.font;$('custom-show-logos').checked=design.showLogos;
+  $('custom-away-color').disabled=design.panelMode!=='custom';$('custom-home-color').disabled=design.panelMode!=='custom';
+}
+function renderCustomPreview(value=readCustomDesignForm()){
+  $('custom-design-preview').innerHTML=renderScorebug(sampleGame(),{idPrefix:'custom-preview',styleId:DEFAULT_STYLE,customTheme:value,orientation:'horizontal',interactive:false,demo:true});
+}
+function renderDesigner(){
+  customState=normalizeCustomScorebugState(customState);
+  const select=$('custom-design-select'),selected=customState.designs.find(item=>item.id===customState.activeId)||null;
+  const previous=select.value;select.replaceChildren(new Option('Blades · Original',''));
+  for(const design of customState.designs)select.add(new Option(design.name,design.id));
+  select.value=customState.activeId&&customState.designs.some(item=>item.id===customState.activeId)?customState.activeId:previous&&customState.designs.some(item=>item.id===previous)?previous:'';
+  customState.activeId=select.value||null;customTheme=customScorebugTheme(customState);
+  applyCustomDesignForm(selected?.id===customState.activeId?selected:null);
+  label('custom-design-count',`${customState.designs.length} saved`);
+  $('custom-design-create').disabled=customState.designs.length>=MAX_CUSTOM_SCOREBUGS;
+  $('custom-design-save').disabled=!customState.activeId;$('custom-design-delete').hidden=!customState.activeId;$('custom-design-export').disabled=!customState.activeId;
+  renderCustomPreview(selected?.id===customState.activeId?selected:null);
+}
+function persistCustomDesigns(message){
+  customState=normalizeCustomScorebugState(customState);customTheme=customScorebugTheme(customState);
+  if(!saveCustomScorebugState(customStorage,customState))label('custom-design-status','Could not save on this device. Check storage space and try again.');
+  else label('custom-design-status',message);
+  broadcastCustomScorebugState(customState);renderDesigner();renderPreview();
+}
+function createCustomDesign(){
+  if(customState.designs.length>=MAX_CUSTOM_SCOREBUGS){label('custom-design-status',`You can save up to ${MAX_CUSTOM_SCOREBUGS} designs.`);return;}
+  const design=readCustomDesignForm();customState={...customState,activeId:design.id,designs:[...customState.designs,design]};persistCustomDesigns(`Saved “${design.name}”.`);
+}
+function saveCustomDesign(){
+  if(!customState.activeId)return;
+  const design=readCustomDesignForm(customState.activeId);customState={...customState,designs:customState.designs.map(item=>item.id===design.id?design:item)};persistCustomDesigns(`Saved changes to “${design.name}”.`);
+}
+function deleteCustomDesign(){
+  const design=customState.designs.find(item=>item.id===customState.activeId);if(!design)return;
+  customState={...customState,activeId:null,designs:customState.designs.filter(item=>item.id!==design.id)};persistCustomDesigns(`Deleted “${design.name}”. Blades is active again.`);
+}
+function exportCustomDesign(){
+  const design=customState.designs.find(item=>item.id===customState.activeId);if(!design)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,design},null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download=`${design.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'scorebug-design'}.json`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  label('custom-design-status',`Exported “${design.name}” as a shareable JSON file.`);
+}
+async function importCustomDesign(file){
+  if(!file)return;
+  if(file.size>32768){label('custom-design-status','That file is too large to be a scorebug design.');return;}
+  if(customState.designs.length>=MAX_CUSTOM_SCOREBUGS){label('custom-design-status',`Delete a saved design first. You can save up to ${MAX_CUSTOM_SCOREBUGS}.`);return;}
+  try{
+    const record=JSON.parse(await file.text()),imported=normalizeCustomScorebugState({designs:[record?.design||record]}).designs[0];
+    if(!imported)throw new Error('Invalid design');
+    const design={...imported,id:createCustomScorebugId()};customState={...customState,activeId:design.id,designs:[...customState.designs,design]};
+    persistCustomDesigns(`Imported “${design.name}”.`);
+  }catch{label('custom-design-status','Could not read that file. Import a Scorebug design JSON file.');}
 }
 const chooseGame=game=>changeSelection({leagueId:gameLeague(game),gameId:game.id,date:null});
 const liveList=createLiveGameList($('live-games'),{onChoose:chooseGame,onFocusedGameRemoved:()=>$('other-games').querySelector('summary').focus({preventScroll:true})});
@@ -357,12 +428,12 @@ function renderHealth(){
 function renderPreview(){
   const selected=selectGame(snapshot.data?.games,preferences);if(selected)demoReference=false;
   const sample=reference||demoReference,game=sample?sampleGame():activity.getDisplayGame(selected);
-  const selectedStyle=getScorebugStyle(preferences.styleId);label('preview-style-name',`${selectedStyle.name} · ${selectedStyle.era}`);
-  const context=`${sample?'sample':'live'}:${game?.id||'none'}:${preferences.date||'current'}:${preferences.styleId}`;
+  const selectedStyle=getScorebugStyle(preferences.styleId);label('preview-style-name',customTheme?.name||`${selectedStyle.name} · ${selectedStyle.era}`);
+  const context=`${sample?'sample':'live'}:${game?.id||'none'}:${preferences.date||'current'}:${preferences.styleId}:${customTheme?.id||''}`;
   if(context!==previewContext){previewContext=context;animations.clearDemo();}
   const root=$('scorebug-preview');
   if(game){
-    const html=renderScorebug(game,{idPrefix:'preview',styleId:preferences.styleId,racingRows:preferences.racingRows,orientation:preferences.orientation,demo:sample,stale:!sample&&(feedIsStale(snapshot.data,Boolean(snapshot.error))||game.timingStale)});
+    const html=renderScorebug(game,{idPrefix:'preview',styleId:preferences.styleId,customTheme,racingRows:preferences.racingRows,orientation:preferences.orientation,demo:sample,stale:!sample&&(feedIsStale(snapshot.data,Boolean(snapshot.error))||game.timingStale)});
     if(html!==renderedSvg){root.innerHTML=html;renderedSvg=html;}animations.attach(preferences.orientation);
     label('game-title',titleOf(game));label('phase-badge',sample?'SAMPLE':phaseLabel(game));
     $('phase-badge').className=`status-pill${!sample&&game.isLive?' live':''}${!sample&&feedIsStale(snapshot.data,Boolean(snapshot.error))?' error':''}`;
@@ -382,6 +453,13 @@ function renderGames(){
   label('games-count',games.length?`${games.length} EVENTS`:league().name);
   $('multiview-add').hidden=!current;
   if(current) $('multiview-add').href=multiviewURL(preferences,current);
+  const floatingButton=$('floating-board-add');
+  floatingButton.hidden=!current;
+  const floatingGames=preferences.floatingGames||[];
+  const alreadyFloating=Boolean(current&&floatingGames.some(item=>item.leagueId===preferences.leagueId&&item.gameId===current.id&&item.date===(preferences.date||null)));
+  floatingButton.disabled=Boolean(current&&!alreadyFloating&&floatingGames.length>=4);
+  floatingButton.textContent=alreadyFloating?'Remove from floating view':floatingGames.length>=4?'Floating view full':'Add to floating view';
+  floatingButton.title=alreadyFloating?'Remove this game from the snapped scorebug':floatingGames.length>=4?'Remove a game before adding another':'Show this game in the snapped scorebug';
   const delayed=snapshot.data&&feedIsStale(snapshot.data,Boolean(snapshot.error));$('feed-error').hidden=!snapshot.error&&!delayed;label('feed-error',snapshot.error||delayed?'Reconnecting automatically. The last received data stays visible and is marked as delayed.':'');
   const teams=$('match-teams');teams.replaceChildren();
   if(current){
@@ -447,7 +525,7 @@ function renderSelectedFeed(state){snapshot=state;renderPreview();renderGames();
 const poller=new ScoreboardPoller({leagueId:preferences.leagueId,date:null,onUpdate:state=>{currentSnapshot=state;if(!preferences.date)renderSelectedFeed(state);else renderLiveGames();}});
 const datedPoller=new ScoreboardPoller({leagueId:preferences.leagueId,date:preferences.date,onUpdate:state=>{datedSnapshot=state;if(preferences.date)renderSelectedFeed(state);}});
 onPreferences(next=>{
-  const old=preferences,leagueChanged=old.leagueId!==next.leagueId,sizeChanged=old.orientation!==next.orientation||old.scale!==next.scale||old.racingRows!==next.racingRows||leagueChanged;preferences=next;
+  const old=preferences,leagueChanged=old.leagueId!==next.leagueId,sizeChanged=old.orientation!==next.orientation||old.scale!==next.scale||old.racingRows!==next.racingRows||leagueChanged||JSON.stringify(old.floatingGames)!==JSON.stringify(next.floatingGames);preferences=next;
   if(leagueChanged||old.date!==next.date||old.gameId!==next.gameId){demoReference=false;animations.clearDemo();previewDetails.close({immediate:true});}
   if(leagueChanged){reference=false;directory=[];directoryLeague=null;currentSnapshot={data:null,error:null,loading:true};datedSnapshot=currentSnapshot;snapshot=currentSnapshot;poller.setContext({leagueId:next.leagueId,date:null});loadDirectory();}
   if(leagueChanged||old.date!==next.date){
@@ -483,6 +561,19 @@ $('dark-mode-toggle').addEventListener('change',event=>updatePreferences({darkMo
 $('auto-favorite-teams-toggle').addEventListener('change',event=>{autoFavoritePaused=false;autoFavoriteSelection=null;updatePreferences({autoFavoriteTeams:event.target.checked});});
 $('taskbar-score-toggle').addEventListener('change',event=>updatePreferences({showTaskbarScore:event.target.checked}));
 $('style-select').addEventListener('change',event=>chooseStyle(event.target.value));
+$('custom-design-select').addEventListener('change',event=>{
+  customState={...customState,activeId:event.target.value||null};persistCustomDesigns(event.target.value?'Applied your saved custom design.':'Blades is active.');
+});
+$('custom-design-create').addEventListener('click',createCustomDesign);
+$('custom-design-save').addEventListener('click',saveCustomDesign);
+$('custom-design-delete').addEventListener('click',deleteCustomDesign);
+$('custom-design-export').addEventListener('click',exportCustomDesign);
+$('custom-design-import-button').addEventListener('click',()=>$('custom-design-import').click());
+$('custom-design-import').addEventListener('change',event=>{void importCustomDesign(event.target.files?.[0]);event.target.value='';});
+for(const input of document.querySelectorAll('#custom-design-name,#custom-panel-mode,#custom-away-color,#custom-home-color,#custom-background-color,#custom-accent-color,#custom-text-color,#custom-shape,#custom-font,#custom-show-logos')){
+  input.addEventListener('input',()=>renderCustomPreview(readCustomDesignForm(customState.activeId||createCustomScorebugId())));
+  input.addEventListener('change',()=>{applyCustomDesignForm(readCustomDesignForm(customState.activeId||createCustomScorebugId()));renderCustomPreview(readCustomDesignForm(customState.activeId||createCustomScorebugId()));});
+}
 $('favorite-current-style').addEventListener('click',()=>toggleStyleFavorite(getScorebugStyle(preferences.styleId).id));
 $('style-browser-toggle').addEventListener('click',()=>{
   const open=$('style-browser').hidden;
@@ -556,6 +647,16 @@ async function floatWidget() {
   } catch (error) { console.warn('Picture-in-Picture:', error.message); toast('The browser could not open a floating window. Try Clean view + PowerToys, or the desktop app.'); }
 }
 $('float-button').addEventListener('click', floatWidget);
+$('floating-board-add').addEventListener('click',async()=>{
+  const current=selectGame(snapshot.data?.games,preferences);if(!current)return;
+  const item={leagueId:preferences.leagueId,gameId:current.id,date:preferences.date||null};
+  const index=(preferences.floatingGames||[]).findIndex(value=>value.leagueId===item.leagueId&&value.gameId===item.gameId&&value.date===item.date);
+  const floatingGames=[...(preferences.floatingGames||[])];
+  if(index>=0){floatingGames.splice(index,1);toast(`Removed ${shortTitle(current)} from the floating view.`);}
+  else if(floatingGames.length<4){floatingGames.push(item);toast(`Added ${shortTitle(current)} to the floating view.`);}
+  else{toast('The floating view holds four games. Remove one before adding another.');return;}
+  await updatePreferences({floatingGames});
+});
 if (desktop) {
   setActiveView('settings');
   document.body.dataset.mode = 'desktop';
@@ -589,7 +690,7 @@ function renderDesktopUpdateNotice(state){
 $('desktop-update-restart').addEventListener('click',()=>$('update-restart').click());
 let disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);
 $('other-games').open=Boolean(preferences.date);
-renderPreferences();renderLiveGames();renderDirectory();loadDirectory();activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();
+renderDesigner();renderPreferences();renderLiveGames();renderDirectory();loadDirectory();activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();
 let healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);
 window.addEventListener('pagehide',()=>{poller.stop();datedPoller.stop();favoritesFeed.stop();allLeagueLiveFeed.stop();activity.stop();fantasy.stop();directoryController?.abort();clearInterval(healthTimer);disposeUpdates();});
 window.addEventListener('pageshow',event=>{if(event.persisted){disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();if(otherLiveExpanded)allLeagueLiveFeed.start(preferences.leagueId);if(favoriteGlobalStarted||$('favorite-editor').open)startFavoriteSearch();else loadDirectory();clearInterval(healthTimer);healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);}});

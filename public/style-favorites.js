@@ -30,6 +30,7 @@ export function filterScorebugStyles({ favoriteStyleIds = [], favoritesOnly = fa
   const saved = new Set(normalizeFavoriteStyleIds(favoriteStyleIds));
   const terms = String(query).trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return SCOREBUG_STYLES.filter(style => {
+    if (style.id !== DEFAULT_STYLE) return false;
     if (favoritesOnly && !saved.has(style.id)) return false;
     if (!allSports && !['football', 'basketball'].includes(sport)) return false;
     const text = `${style.name} ${style.sport} ${style.era} ${style.description}`.toLocaleLowerCase();

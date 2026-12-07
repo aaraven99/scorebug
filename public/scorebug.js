@@ -4,6 +4,7 @@ import { getScorebugStyle } from './scorebug-styles.js';
 import { renderStyledScorebug } from './scorebug-variants.js';
 import { sportFor } from './sports.js';
 import { imageFallbackLabel, installSvgImageRecovery } from './svg-image-recovery.js';
+import { normalizeCustomScorebug } from './custom-scorebugs.js';
 export { SCOREBUG_DIMENSIONS, scorebugDimensions } from './scorebug-layout.js';
 
 let nextId = 0;
@@ -46,6 +47,45 @@ export function teamPalette(team, side) {
     return (Math.max(background, value) + .05) / (Math.min(background, value) + .05);
   };
   return { fill, border: mix(fill, 0, .32), ink: contrast(light) >= contrast(dark) ? light : dark };
+}
+
+const CUSTOM_FONTS = Object.freeze({
+  blades: null,
+  condensed: '"Scorebug Condensed",Arial,sans-serif',
+  classic: 'Arial,Helvetica,sans-serif',
+  mono: '"Scorebug Roboto Mono",monospace',
+});
+
+/** Apply only validated paint and typography to the selected Blades artwork. */
+export function applyCustomScorebugTheme(svg, input) {
+  const theme = normalizeCustomScorebug(input);
+  if (!theme || typeof svg !== 'string') return svg;
+  let artwork = svg;
+  if (theme.shape === 'square') {
+    artwork = artwork
+      .replaceAll('M30 4H303L285 88H12Z', 'M12 4H303V88H12Z')
+      .replaceAll('M308 4H595L577 88H290Z', 'M308 4H595V88H308Z')
+      .replace(/M17 (\d+)H159L151 (\d+)H9Z/g, 'M9 $1H159V$2H9Z');
+  }
+  if (!theme.showLogos) {
+    artwork = artwork.replace(/<image\b([^>]*\bclass="[^"]*bug-team-logo[^"]*"[^>]*?)\s*\/>/g, (image, attributes) => {
+      const label = attributes.match(/\bdata-fallback-label="([^"]*)"/)?.[1] || 'TEAM';
+      const x = attributes.match(/\bdata-fallback-x="([\d.]+)"/)?.[1] || '0';
+      const y = attributes.match(/\bdata-fallback-y="([\d.]+)"/)?.[1] || '0';
+      return `<text class="bug-abbreviation custom-team-mark" x="${x}" y="${Number(y) + 9}" text-anchor="middle">${label}</text>`;
+    });
+  }
+  const id = theme.id.replace(/[^a-z0-9-]/gi, '');
+  const font = CUSTOM_FONTS[theme.font];
+  const fontCss = font ? `.scorebug[data-custom-scorebug="${id}"] text{font-family:${font}!important;font-style:normal!important}` : '';
+  const panels = theme.panelMode === 'custom'
+    ? `.scorebug[data-custom-scorebug="${id}"] .bug-team--away .bug-team-panel{fill:${theme.awayColor}!important}.scorebug[data-custom-scorebug="${id}"] .bug-team--home .bug-team-panel{fill:${theme.homeColor}!important}`
+    : '';
+  const rounded = theme.shape === 'rounded'
+    ? `.scorebug[data-custom-scorebug="${id}"] .bug-team-panel{clip-path:inset(0 round 10px)}` : '';
+  const css = `<style>.scorebug[data-custom-scorebug="${id}"]{background:${theme.backgroundColor};border-radius:${theme.shape === 'rounded' ? '7px' : '0'}}.scorebug[data-custom-scorebug="${id}"] .bug-team-panel{stroke:${theme.accentColor}!important}.scorebug[data-custom-scorebug="${id}"] .bug-situation-panel{fill:${theme.backgroundColor}!important;stroke:${theme.accentColor}!important}.scorebug[data-custom-scorebug="${id}"] text{fill:${theme.textColor}!important}.scorebug[data-custom-scorebug="${id}"] .bug-status-flag path{fill:${theme.accentColor}!important}${panels}${rounded}${fontCss}</style>`;
+  artwork = artwork.replace(/(<svg\b[^>]*)(>)/, `$1 data-custom-scorebug="${id}"$2${css}`);
+  return artwork;
 }
 
 // Retained for older consumers; the current panels use teamPalette's solid fill.
@@ -197,8 +237,8 @@ function comparisonTarget(path, clipId) {
 export function renderScorebug(game, options = {}) {
   installSvgImageRecovery();
   const style = getScorebugStyle(options.styleId);
-  if (style.id !== 'nfl-blades' || sportFor(game) !== 'football') return renderStyledScorebug(game, { ...options, idPrefix: options.idPrefix || `variant-${++nextId}` }, style, { teamPalette, logoImage, possession });
-  if (options.orientation === 'vertical') return renderVerticalScorebug(game, options);
+  if (style.id !== 'nfl-blades' || sportFor(game) !== 'football') return applyCustomScorebugTheme(renderStyledScorebug(game, { ...options, idPrefix: options.idPrefix || `variant-${++nextId}` }, style, { teamPalette, logoImage, possession }), options.customTheme);
+  if (options.orientation === 'vertical') return applyCustomScorebugTheme(renderVerticalScorebug(game, options), options.customTheme);
   const { stale = false, demo = false, showTimeouts = true, interactive = true } = options;
   const id = String(options.idPrefix || `scorebug-${++nextId}`).replace(/[^a-zA-Z0-9_-]/g, '') || `scorebug-${++nextId}`;
   const away = { ...game?.away, ...(game?.leagueId ? { leagueId: game.leagueId, sport: 'football' } : {}) }, home = { ...game?.home, ...(game?.leagueId ? { leagueId: game.leagueId, sport: 'football' } : {}) };
@@ -219,7 +259,7 @@ export function renderScorebug(game, options = {}) {
   const stripPath = 'M10.928571 93H575.928571L566.714286 136H1.714286Z';
   const awayPaint = teamPalette(away, 'away'), homePaint = teamPalette(home, 'home');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="scorebug${stale ? ' scorebug--stale' : ''}" data-game-id="${escape(game?.id ?? '')}" data-league-id="${escape(game?.leagueId || 'nfl')}" data-style-id="nfl-blades" data-sport="football" data-orientation="horizontal" data-artwork-width="600" data-artwork-height="138"${badgeBelow ? ' data-status-position="below"' : ''} viewBox="0 ${badge && !badgeBelow ? '-24' : '0'} 600 ${badge ? '162' : '138'}" role="group" aria-labelledby="${id}-title ${id}-description">
+  return applyCustomScorebugTheme(`<svg xmlns="http://www.w3.org/2000/svg" class="scorebug${stale ? ' scorebug--stale' : ''}" data-game-id="${escape(game?.id ?? '')}" data-league-id="${escape(game?.leagueId || 'nfl')}" data-style-id="nfl-blades" data-sport="football" data-orientation="horizontal" data-artwork-width="600" data-artwork-height="138"${badgeBelow ? ' data-status-position="below"' : ''} viewBox="0 ${badge && !badgeBelow ? '-24' : '0'} 600 ${badge ? '162' : '138'}" role="group" aria-labelledby="${id}-title ${id}-description">
   <title id="${id}-title">${escape(title)}</title>
   <desc id="${id}-description">Classic football scorebug. Away team on the left, home team on the right. ${bottom.banner ? 'Game status appears beneath the scores.' : 'Quarter and ball position at left, game clock in the center, and down and distance at right.'} A football marks possession. Three marks along each team's outer edge show timeouts: bright means remaining, dim means used, and a question mark means unavailable.</desc>
   <defs>${timeoutPaint(id)}<clipPath id="${id}-away-clip"><path d="${awayPath}"/></clipPath><clipPath id="${id}-home-clip"><path d="${homePath}"/></clipPath><clipPath id="${id}-strip-clip"><path d="${stripPath}"/></clipPath></defs>
@@ -242,7 +282,7 @@ export function renderScorebug(game, options = {}) {
        <text class="bug-clock" x="292" y="124" text-anchor="middle">${escape(bottom.clock)}</text>
        <text class="bug-down${bottom.down.length > 12 ? ' bug-down--long' : ''}${bottom.down ? '' : ' bug-down--unavailable'}" x="551" y="123" text-anchor="end" aria-label="${escape(bottom.down ? `Down and distance: ${bottom.down}` : 'Down and distance unavailable')}">${escape(bottom.down || 'DOWN —')}</text>`}
   ${interactive ? comparisonTarget('M228 94H358V135H228Z', `${id}-strip-clip`) : ''}
-  </svg>`;
+  </svg>`, options.customTheme);
 }
 
 function renderVerticalScorebug(game, options) {

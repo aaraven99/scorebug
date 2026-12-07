@@ -77,7 +77,7 @@ function contentAlignmentForAnchor(anchor, previous = 'bottom') {
   return typeof anchor === 'string' && anchor.startsWith('top-') ? 'top' : 'bottom';
 }
 
-function widgetSize(scale = 1, orientation = 'horizontal', workArea = null, dimensions = null) {
+function widgetSize(scale = 1, orientation = 'horizontal', workArea = null, dimensions = null, boardCount = 1) {
   const vertical = orientation === 'vertical';
   let width = Math.round((vertical ? 160 : 520) * scale);
   // Controls and the transparent margins use CSS pixels, so they must not shrink
@@ -85,6 +85,18 @@ function widgetSize(scale = 1, orientation = 'horizontal', workArea = null, dime
   const custom = dimensions && Number.isFinite(dimensions.width) && dimensions.width > 0
     && Number.isFinite(dimensions.height) && dimensions.height > 0 && dimensions.height <= 2000
     && Number.isFinite(dimensions.statusHeight) && dimensions.statusHeight >= 0;
+  const count = Number.isInteger(boardCount) ? Math.max(1, Math.min(4, boardCount)) : 1;
+  if (count > 1) {
+    const columns = vertical ? 1 : 2, rows = vertical ? count : Math.ceil(count / 2);
+    width = Math.round((vertical ? 160 : 720) * scale);
+    const ratio = 162 / 600 * rows / columns;
+    const gaps = (rows - 1) * 4;
+    if (workArea) {
+      const heightLimitedWidth = Math.max(17, Math.floor(16 + (workArea.height - 39 - gaps) / ratio));
+      width = Math.max(1, Math.min(width, Math.floor(workArea.width), heightLimitedWidth));
+    }
+    return { width, height: Math.ceil(Math.max(1, width - 16) * ratio + gaps) + 39 };
+  }
   const ratio = custom ? (dimensions.height + dimensions.statusHeight) / dimensions.width : vertical ? 309 / 160 : 162 / 600;
   if (workArea) {
     // A short, high-DPI work area may not fit a large vertical scorebug. Reduce

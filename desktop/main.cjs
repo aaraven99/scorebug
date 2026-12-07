@@ -21,6 +21,7 @@ const DEFAULTS = Object.freeze({
   racingRows: 6,
   favorites: [],
   fantasyLineup: [],
+  floatingGames: [],
   favoriteStyleIds: [],
   darkMode: false,
   autoFavoriteTeams: true,
@@ -91,8 +92,8 @@ if (SMOKE_TEST) {
 if (process.platform === 'win32') app.setAppUserModelId('dev.aarav.scorebug');
 
 function publicPreferences() {
-  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, favoriteStyleIds, darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
-  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), favoriteStyleIds: [...favoriteStyleIds], darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
+  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, floatingGames, favoriteStyleIds, darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
+  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), floatingGames: floatingGames.map(item=>({...item})), favoriteStyleIds: [...favoriteStyleIds], darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
 }
 
 function orientationForAnchor(anchor) {
@@ -102,7 +103,7 @@ function orientationForAnchor(anchor) {
 function supportedNativePreferences(clean) {
   const normalized = normalizePreferencePatch?.(clean);
   if (!normalized) return clean;
-  for (const key of ['leagueId', 'styleId', 'gameId']) {
+  for (const key of ['leagueId', 'styleId', 'gameId', 'floatingGames']) {
     if (Object.hasOwn(normalized, key)) clean[key] = normalized[key];
   }
   if (clean.favorites) clean.favorites = clean.favorites.filter(item => getLeague(item.leagueId));
@@ -172,7 +173,7 @@ function publishUpdateState(value) {
 function currentSize(workArea) {
   const league = getLeague?.(preferences.leagueId);
   const dimensions = scorebugDimensions?.({ leagueId: preferences.leagueId, sport: league?.sport, kind: league?.kind }, preferences);
-  return widgetSize(preferences.scale, preferences.orientation, workArea, dimensions);
+  return widgetSize(preferences.scale, preferences.orientation, workArea, dimensions, preferences.floatingGames.length||1);
 }
 
 function preferredDisplay() {
@@ -204,7 +205,7 @@ function placeWidget(forceDisplay) {
 function setPreferences(patch) {
   const clean = supportedNativePreferences(cleanPatch(patch));
   if (Object.hasOwn(patch, 'fantasyLineup')) clean.fantasyLineup = normalizePreferencePatch(patch).fantasyLineup;
-  const needsPosition = ['scale', 'anchor', 'racingRows', 'leagueId', 'styleId'].some(key => Object.hasOwn(clean, key));
+  const needsPosition = ['scale', 'anchor', 'racingRows', 'leagueId', 'styleId', 'floatingGames'].some(key => Object.hasOwn(clean, key));
   const leagueChanged = clean.leagueId !== undefined && clean.leagueId !== preferences.leagueId;
   const styleChanged = clean.styleId !== undefined && clean.styleId !== preferences.styleId;
   preferences = { ...preferences, ...clean };

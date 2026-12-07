@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cleanPatch, cleanSavedPreferences, cleanFavorites, cleanFavoriteStyleIds, setFavoriteStyleCatalog, cleanDetailsContext, cleanDetailsRegions } = require('./preferences.cjs');
+const { cleanPatch, cleanSavedPreferences, cleanFavorites, cleanFloatingGames, cleanFavoriteStyleIds, setFavoriteStyleCatalog, cleanDetailsContext, cleanDetailsRegions } = require('./preferences.cjs');
 const { detailsPlacement } = require('./geometry.cjs');
 
 test('cross-sport selections, style and favorites survive desktop validation without losing league identity', () => {
@@ -17,6 +17,21 @@ test('cross-sport selections, style and favorites survive desktop validation wit
   assert.equal(cleanPatch({ gameId: 'f1:9568' }).gameId, 'f1:9568');
   assert.equal(cleanPatch({ gameId: 'fox-123' }).gameId, 'fox-123');
   assert.equal(cleanPatch({ gameId: null, team: null }).gameId, null);
+});
+
+test('floating games validate NFL, NBA and college football games and reject bad boards', () => {
+  const games = [
+    { leagueId:'nfl', gameId:'401700001', date:null },
+    { leagueId:'nba', gameId:'nba:401700002', date:'20261206' },
+    { leagueId:'cfb', gameId:'cfb:401700003', date:null },
+    { leagueId:'nfl', gameId:'401700004', date:null },
+  ];
+  assert.deepEqual(cleanFloatingGames(games), games);
+  assert.deepEqual(cleanFloatingGames([games[0], games[0]]), [games[0]]);
+  assert.deepEqual(cleanPatch({ floatingGames:games }).floatingGames, games);
+  assert.throws(() => cleanFloatingGames(Array.from({length:5}, (_,index)=>({leagueId:'nfl',gameId:String(index+1)}))), /four/);
+  assert.throws(() => cleanFloatingGames([{leagueId:'nba',gameId:'cfb:4'}]), /different league/);
+  assert.throws(() => cleanFloatingGames([{leagueId:'nfl',gameId:'401700001',date:'20260230'}]), /date/);
 });
 
 test('Legacy desktop data retains row preferences and falls back to NFL and Blades', async () => {

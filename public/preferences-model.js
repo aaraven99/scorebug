@@ -62,6 +62,20 @@ export function normalizeFavoriteLeagueIds(value) {
   }
   return result;
 }
+export function normalizeFloatingGames(value) {
+  const result = [], seen = new Set();
+  for (const item of Array.isArray(value) ? value : []) {
+    if (!item || typeof item !== 'object' || !getSupportedLeague(item.leagueId)
+      || !supportedGameId(item.gameId) || leagueOfId(item.gameId) !== item.leagueId) continue;
+    const date = validDate(item.date) ? item.date : null;
+    const key = `${item.leagueId}/${item.gameId}/${date || 'current'}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ leagueId: item.leagueId, gameId: item.gameId, date });
+    if (result.length === 4) break;
+  }
+  return result;
+}
 export function normalizePreferencePatch(patch = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return {};
   const result = {};
@@ -71,6 +85,7 @@ export function normalizePreferencePatch(patch = {}) {
   if (Object.hasOwn(patch, 'favorites')) result.favorites = normalizeFavorites(patch.favorites).filter(item => getSupportedLeague(item.leagueId));
   if (Object.hasOwn(patch, 'favoriteStyleIds')) result.favoriteStyleIds = normalizeFavoriteStyleIds(patch.favoriteStyleIds);
   if (Object.hasOwn(patch, 'favoriteLeagueIds')) result.favoriteLeagueIds = normalizeFavoriteLeagueIds(patch.favoriteLeagueIds);
+  if (Object.hasOwn(patch, 'floatingGames')) result.floatingGames = normalizeFloatingGames(patch.floatingGames);
   if (Object.hasOwn(patch, 'gameId')) result.gameId = supportedGameId(patch.gameId) && getSupportedLeague(leagueOfId(patch.gameId)) && (!result.leagueId || patch.leagueId === leagueOfId(patch.gameId)) ? patch.gameId : null;
   if (Object.hasOwn(patch, 'date')) result.date = validDate(patch.date) ? patch.date : null;
   if (Object.hasOwn(patch, 'team')) result.team = typeof patch.team === 'string' && /^[A-Z]{2,4}$/.test(patch.team) ? patch.team : null;

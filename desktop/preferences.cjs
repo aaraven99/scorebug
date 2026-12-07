@@ -61,6 +61,29 @@ function cleanFavorites(value) {
   });
 }
 
+function cleanFloatingGames(value) {
+  if (!Array.isArray(value) || value.length > 4) throw new TypeError('Choose up to four floating games');
+  const seen = new Set();
+  return value.flatMap(item => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new TypeError('Invalid floating game');
+    const leagueId = cleanLeague(item.leagueId), gameId = cleanGameId(item.gameId);
+    if (!gameId || gameId.includes(':') && gameId.split(':')[0] !== leagueId
+      || !gameId.includes(':') && leagueId !== 'nfl') throw new TypeError('Floating game belongs to a different league');
+    let date = null;
+    if (item.date !== null && item.date !== undefined && item.date !== '') {
+      if (typeof item.date !== 'string' || !/^\d{8}$/.test(item.date)) throw new TypeError('Invalid floating game date');
+      const iso = `${item.date.slice(0,4)}-${item.date.slice(4,6)}-${item.date.slice(6,8)}`;
+      const parsed = new Date(`${iso}T00:00:00Z`);
+      if (Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0,10) !== iso) throw new TypeError('Invalid floating game date');
+      date = item.date;
+    }
+    const key = `${leagueId}/${gameId}/${date || 'current'}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ leagueId, gameId, date }];
+  });
+}
+
 /** Only validated display preferences can cross from the sandboxed renderer. */
 function cleanPatch(patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new TypeError('Preferences must be an object');
@@ -72,6 +95,7 @@ function cleanPatch(patch) {
     clean.styleId = patch.styleId;
   }
   if (Object.hasOwn(patch, 'favorites')) clean.favorites = cleanFavorites(patch.favorites);
+  if (Object.hasOwn(patch, 'floatingGames')) clean.floatingGames = cleanFloatingGames(patch.floatingGames);
   if (Object.hasOwn(patch, 'favoriteStyleIds')) clean.favoriteStyleIds = cleanFavoriteStyleIds(patch.favoriteStyleIds);
   if (Object.hasOwn(patch, 'team')) {
     if (patch.team !== null && (typeof patch.team !== 'string' || !/^(?:[A-Z\d]{1,16}|[a-z][a-z0-9.-]{0,39}:[a-zA-Z0-9_-]{1,48})$/.test(patch.team))) throw new TypeError('Invalid team');
@@ -151,4 +175,4 @@ function cleanSavedPreferences(saved) {
   return clean;
 }
 
-module.exports = { cleanPatch, cleanSavedPreferences, cleanFavorites, cleanFavoriteStyleIds, setFavoriteStyleCatalog, cleanGameId, cleanLeague, cleanDetailsContext, cleanDetailsRegions };
+module.exports = { cleanPatch, cleanSavedPreferences, cleanFavorites, cleanFloatingGames, cleanFavoriteStyleIds, setFavoriteStyleCatalog, cleanGameId, cleanLeague, cleanDetailsContext, cleanDetailsRegions };

@@ -8,6 +8,7 @@ import { normalizeStandbyState, normalizeStandbySlot, readStandbyState, saveStan
 import { createStandbyFeedPool } from './standby-feeds.js';
 import { createStandbyWakeLock } from './standby-screen.js';
 import { observeSearchableSelects } from './searchable-select.js';
+import { readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
 
 const $ = id => document.getElementById(id);
 observeSearchableSelects();
@@ -27,6 +28,7 @@ if (seed.get('add') === '1' && state.slots.length === MAX_STANDBY_SLOTS
 }
 let editingId = null, returnFocus = null, controlsHidden = false, disposed = false, ageTimer = null;
 let gameOptionsKey = '', lifecycleActive = false;
+let customTheme=customScorebugTheme(readCustomScorebugState());
 const cards = new Map(), remembered = new Map();
 const pool = createStandbyFeedPool({ onUpdate: key => {
   for (const slot of state.slots) if (standbyFeedKey(slot) === key) renderCard(slot);
@@ -93,7 +95,7 @@ function renderCard(slot) {
   if (game) {
     const portrait = matchMedia('(orientation: portrait)').matches;
     const orientation = sportFor(game) === 'racing' && portrait && state.slots.length <= 2 ? 'vertical' : 'horizontal';
-    const svg = renderScorebug(game, { styleId: slot.styleId, racingRows: slot.racingRows, orientation, interactive: false, stale: delayed, idPrefix: `standby-${slot.id}` });
+    const svg = renderScorebug(game, { styleId: slot.styleId, customTheme, racingRows: slot.racingRows, orientation, interactive: false, stale: delayed, idPrefix: `standby-${slot.id}` });
     if (svg !== card.svg) { board.innerHTML = svg; card.svg = svg; }
     card.orientation = orientation; board.dataset.orientation = orientation;
     text(root.querySelector('.slot-play'), game.lastPlay || game.status || '');
@@ -218,6 +220,7 @@ for (const group of styleOptionGroups([])) {
   const optgroup = document.createElement('optgroup'); optgroup.label = group.label;
   for (const style of group.styles) optgroup.append(new Option(styleOptionLabel(style), style.id)); $('slot-style').append(optgroup);
 }
+listenCustomScorebugState(next=>{customTheme=customScorebugTheme(next);renderBoard();});
 $('standby-add').addEventListener('click', () => {
   if (state.slots.length >= MAX_STANDBY_SLOTS) return;
   const base = state.slots.at(-1), id = `slot-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,9)}`}`;

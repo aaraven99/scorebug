@@ -1,6 +1,6 @@
 # Scorebug
 
-Keep a live score above your other apps. Follow NFL and NBA games with the Blades scorebug and save your favorite teams.
+Keep a live score above your other apps. Follow NFL, college football, and NBA games with the Blades scorebug and save your favorite teams.
 
 **[Open Scorebug in your browser](https://sports-scorebug.vercel.app/)**
 
@@ -22,7 +22,7 @@ If a download does not start, [open the latest release](https://github.com/aarav
 
 ## Start watching
 
-1. **Choose NFL or NBA.** Use **Automatic** to follow a live game, or choose a matchup to pin it.
+1. **Choose NFL, college football, or NBA.** Use **Automatic** to follow a live game, or choose a matchup to pin it.
 2. **Save your teams.** Open **Favorites → Add team** and search by name. The **Your teams** list in Watch shows your favorites’ live games.
 3. **Place the scorebug.** Drag the desktop scorebug to an edge to snap it. Side positions use the vertical layout. On the website, choose **Normal** or **Side**, then use the floating scorebug button.
 
@@ -30,11 +30,15 @@ Hover a logo, timeout marks, or the clock to see available stats. **Game center*
 
 ## Watch multiple games
 
-Choose **Multiview** in Watch to follow up to four games together. Use **Add to Multiview** to bring the current matchup with you, or choose **Add game** on the board. Each card has its own league, date, and matchup, and the board is saved on this device. **Game stats** opens a card’s Game Center.
+Use **Add to floating view** in Watch to keep up to four matchups visible in the snapped desktop scorebug or browser floating window. You can add games from NFL, college football, and NBA; the board saves on this device and updates each league's feed. Use **Multiview** to open the separate full-page board, where each card has its own league, date, and matchup. **Game stats** opens a card’s Game Center.
 
 On a phone, turn it sideways for a wider view. **Keep screen awake**, **Dim display**, and **Hide controls** help when using it as a dedicated scoreboard. On iPhone you can also use Safari’s **Share → Add to Home Screen**.
 
 Games from the same league and date share one update stream. An interrupted feed keeps the last confirmed score visible with a delayed label.
+
+## Create a scorebug look
+
+Open **Styles → Build your scorebug** to save up to twelve Blades designs. Change the team or custom panel colors, center color, highlight, text, panel shape, type, and whether team logos appear. A saved look is used in Watch, Game Center, Multiview, and the floating view. Designs stay on this device; **Export** and **Import design** share them as JSON files.
 
 ## Follow your fantasy lineup
 
