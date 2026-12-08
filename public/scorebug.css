@@ -3,6 +3,11 @@
 @font-face{font-family:"Scorebug Tomorrow";src:url('/fonts/Tomorrow-BoldItalic.ttf') format('truetype');font-style:italic;font-weight:700;font-display:swap}
 @font-face{font-family:"Scorebug Tomorrow";src:url('/fonts/Tomorrow-ExtraBoldItalic.ttf') format('truetype');font-style:italic;font-weight:800;font-display:swap}
 .scorebug{display:block;width:100%;height:auto;overflow:visible;user-select:none;-webkit-user-select:none;isolation:isolate;shape-rendering:geometricPrecision}
+.scorebug-theme-frame{position:relative;isolation:isolate;z-index:0}
+.scorebug-theme-frame>svg.scorebug{outline:2px solid color-mix(in srgb,var(--scorebug-theme-color,#245e46) 65%,white);outline-offset:3px;border-radius:4px}
+.scorebug-theme-frame[data-red-zone="true"]>svg.scorebug{outline-color:transparent}
+.scorebug-theme-frame::before{content:"";position:absolute;inset:-2px;z-index:-1;padding:1px;border-radius:6px;pointer-events:none;opacity:.7;background:linear-gradient(125deg,color-mix(in srgb,var(--scorebug-theme-color,#245e46) 75%,white),var(--scorebug-theme-color,#245e46) 52%,color-mix(in srgb,var(--scorebug-theme-color,#245e46) 72%,black));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.scorebug-theme-frame[data-red-zone="true"]::before{inset:-3px;padding:2px;opacity:1;border-radius:7px;background:linear-gradient(120deg,#ff8376 0%,#c41f2d 34%,#6e111e 62%,#ffd2a6 100%);filter:drop-shadow(0 0 3px #e3313c88)}
 .scorebug text{fill:#fffdf0;font-family:"Scorebug Tomorrow",Arial,sans-serif;font-style:italic;font-weight:700;font-variant-numeric:tabular-nums;text-rendering:geometricPrecision}
 .scorebug .bug-team{outline:none;cursor:default}
 .scorebug .bug-team-panel{stroke-width:3;stroke-linejoin:miter}

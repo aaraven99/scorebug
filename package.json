@@ -1,6 +1,6 @@
 {
   "name": "scorebug",
-  "version": "2.1.17",
+  "version": "2.1.18",
   "private": true,
   "description": "Live NFL, college football and NBA scores with the Blades scorebug for Windows, macOS and the web.",
   "type": "module",

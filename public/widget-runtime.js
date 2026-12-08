@@ -10,6 +10,8 @@ import { widgetPopupSize } from './widget-layout.js';
 import { scorebugDimensions, fitScorebugWidth } from './scorebug-layout.js';
 import { createStandbyFeedPool } from './standby-feeds.js';
 import { normalizeCustomScorebugState, readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
+import { applyGameTheme, applyScorebugThemeFrame } from './game-theme.js';
+import { isRedZone } from './field.js';
 
 const desktop = Boolean(window.scorebugDesktop);
 if (desktop) document.body.dataset.desktop = 'true';
@@ -89,6 +91,7 @@ function renderFloatingGames(){
   // an extra invisible row that pushes the saved games outside the window.
   for(const child of [...board.children])if(!child.classList.contains('floating-game-card'))child.remove();
   board.dataset.multi=String(slots.length>1);board.dataset.count=String(slots.length);
+  board.classList.remove('scorebug-theme-frame');board.dataset.redZone='false';
   board.setAttribute('aria-label',slots.length>1?'Multiple floating scorebugs':'Floating scorebug');
   const wanted=new Set(slots.map(slot=>`${slot.leagueId}/${slot.gameId}/${slot.date||'current'}`));
   for(const[key,entry]of floatingCards)if(!wanted.has(key)){entry.element.remove();floatingCards.delete(key);}
@@ -104,6 +107,7 @@ function renderFloatingGames(){
     entry.element.dataset.slot=String(order+1);
     const state=floatingPool.snapshot(slot),game=selectGame(state.data?.games,{gameId:slot.gameId});
     const delayed=Boolean(game&&(game.timingStale||feedIsStale(state.data,Boolean(state.error))));
+    applyScorebugThemeFrame(entry.scorebug,game,preferences,{stale:delayed||!game,redZone:isRedZone(game)});
     if(game){
       const title=`${game.away?.name||game.away?.abbreviation||'Away'} at ${game.home?.name||game.home?.abbreviation||'Home'}`;
       entry.element.title=title;entry.element.setAttribute('aria-label',`${title}, ${delayed?'feed delayed':game.status||'score updated'}`);
@@ -130,6 +134,8 @@ function render() {
   const topAligned = desktop && preferences.contentAlignment === 'top';
   document.body.dataset.contentAlignment = topAligned ? 'top' : 'bottom';
   const game = activity.getDisplayGame(selectGame(snapshot.data?.games, preferences));
+  const delayed=Boolean(game&&(game.timingStale||feedIsStale(snapshot.data,Boolean(snapshot.error))));
+  applyGameTheme(document.documentElement,game,preferences,{stale:delayed});
   const selectedLeague = getLeague(preferences.leagueId);
   boardDimensions = scorebugDimensions(game || {leagueId:preferences.leagueId, sport:selectedLeague?.sport, kind:selectedLeague?.kind}, preferences);
   fitBoard();
@@ -147,7 +153,8 @@ function render() {
     hint.textContent=`${preferences.floatingGames.length} games / ${preferences.anchor||'floating'}`;
   }else if (game) {
     board.dataset.multi='false';board.classList.remove('widget-multi-board');
-    const html = renderScorebug(game, { idPrefix: 'floating', styleId: preferences.styleId, customTheme, racingRows: preferences.racingRows, orientation: preferences.orientation, statusPosition: topAligned ? 'below' : 'above', stale: feedIsStale(snapshot.data, Boolean(snapshot.error)) || game.timingStale });
+    applyScorebugThemeFrame(board,game,preferences,{stale:delayed,redZone:isRedZone(game)});
+    const html = renderScorebug(game, { idPrefix: 'floating', styleId: preferences.styleId, customTheme, racingRows: preferences.racingRows, orientation: preferences.orientation, statusPosition: topAligned ? 'below' : 'above', stale: delayed });
     if (rendered !== html) { board.innerHTML = html; rendered = html; }
     animations.attach(preferences.orientation);
     const side = possessingSide();
@@ -157,6 +164,7 @@ function render() {
     hint.textContent = `${game.away && game.home ? `${game.away.abbreviation} @ ${game.home.abbreviation}` : game.name || game.sessionName || 'Session'} / ${feedIsStale(snapshot.data, Boolean(snapshot.error)) || game.timingStale ? 'FEED DELAYED' : snapshot.data?.feedStatus === 'backup' ? 'BACKUP FEED' : 'LIVE FEED'}`;
   } else {
     rendered = '';board.dataset.multi='false';board.classList.remove('widget-multi-board');
+    applyScorebugThemeFrame(board,null,preferences);
     const message = document.createElement('div'); message.className = `empty-scorebug${snapshot.error ? ' error' : ''}`;
     message.textContent = snapshot.loading ? `Connecting to ${getLeague(preferences.leagueId)?.name || 'the feed'}…` : snapshot.error ? 'Feed unavailable · reconnecting…' : preferences.gameId ? 'Selected game unavailable' : 'No events on this date';
     const help = document.createElement('small'); help.textContent = 'Hover here for settings'; message.append(help); board.replaceChildren(message);

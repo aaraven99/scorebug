@@ -9,9 +9,35 @@ import { createStandbyFeedPool } from './standby-feeds.js';
 import { createStandbyWakeLock } from './standby-screen.js';
 import { observeSearchableSelects } from './searchable-select.js';
 import { readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
+import { normalizePreferencePatch } from './preferences-model.js';
+import { applyScorebugThemeFrame } from './game-theme.js';
+import { isRedZone } from './field.js';
 
 const $ = id => document.getElementById(id);
 observeSearchableSelects();
+const themePreferenceFields=['themeMode','themeColor','redZoneAccent'];
+const themeDefaults={themeMode:'possession',themeColor:'#245e46',redZoneAccent:true};
+const themeValues=value=>{
+  let saved=value;
+  if(typeof saved==='string'){try{saved=JSON.parse(saved);}catch{return {};}}
+  const patch=normalizePreferencePatch(saved);
+  return Object.fromEntries(themePreferenceFields.filter(key=>Object.hasOwn(patch,key)).map(key=>[key,patch[key]]));
+};
+const readThemePreferences=()=>{
+  try{return themeValues(localStorage.getItem('scorebug.preferences.v2')||'{}');}
+  catch{return {};}
+};
+let themePreferences={...themeDefaults,...readThemePreferences()};
+if(typeof window.scorebugDesktop?.getPreferences==='function'){
+  try{themePreferences={...themePreferences,...themeValues(await window.scorebugDesktop.getPreferences())};}catch{/* Local theme preferences remain available. */}
+}
+function syncThemePreferences(value){
+  themePreferences={...themePreferences,...themeValues(value)};
+  renderBoard();
+}
+try{const themeChannel=new BroadcastChannel('scorebug.preferences.v2');themeChannel.onmessage=event=>syncThemePreferences(event.data);}catch{/* Storage updates remain available. */}
+window.addEventListener('storage',event=>{if(event.key==='scorebug.preferences.v2')syncThemePreferences(event.newValue||'{}');});
+window.scorebugDesktop?.onPreferencesChanged?.(syncThemePreferences);
 let storage; try { storage = localStorage; } catch { /* Session-only display still works. */ }
 let initialState = readStandbyState(storage), hasSavedBoard = false;
 try { hasSavedBoard = Array.isArray(JSON.parse(storage?.getItem('scorebug.standby.v1') || 'null')?.slots); } catch { /* Restore from the current game instead. */ }
@@ -92,6 +118,7 @@ function renderCard(slot) {
   root.querySelector('h2').title = game ? gameName(game) : '';
   root.querySelector('.slot-configure').setAttribute('aria-label', `Change game ${state.slots.indexOf(slot) + 1} · ${league.name}`);
   const board = root.querySelector('.standby-scorebug');
+  applyScorebugThemeFrame(board,game,themePreferences,{stale:delayed,redZone:isRedZone(game)});
   if (game) {
     const portrait = matchMedia('(orientation: portrait)').matches;
     const orientation = sportFor(game) === 'racing' && portrait && state.slots.length <= 2 ? 'vertical' : 'horizontal';

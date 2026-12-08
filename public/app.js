@@ -22,6 +22,8 @@ import { DEFAULT_CUSTOM_SCOREBUG, normalizeCustomScorebugState, readCustomScoreb
 import { widgetPopupSize } from './widget-layout.js';
 import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
 import { initializePreferences, getPreferences, updatePreferences, onPreferences, selectGame, activeGames, ScoreboardPoller, feedIsStale, checkedAgo, gameLabel } from './score-client.js';
+import { applyGameTheme, applyScorebugThemeFrame } from './game-theme.js';
+import { isRedZone } from './field.js';
 
 const $ = id => document.getElementById(id);
 const desktop = Boolean(window.scorebugDesktop);
@@ -428,12 +430,15 @@ function renderHealth(){
 function renderPreview(){
   const selected=selectGame(snapshot.data?.games,preferences);if(selected)demoReference=false;
   const sample=reference||demoReference,game=sample?sampleGame():activity.getDisplayGame(selected);
+  const delayed=!sample&&(feedIsStale(snapshot.data,Boolean(snapshot.error))||game?.timingStale);
+  applyGameTheme(document.documentElement,game,preferences,{stale:delayed});
   const selectedStyle=getScorebugStyle(preferences.styleId);label('preview-style-name',customTheme?.name||`${selectedStyle.name} · ${selectedStyle.era}`);
   const context=`${sample?'sample':'live'}:${game?.id||'none'}:${preferences.date||'current'}:${preferences.styleId}:${customTheme?.id||''}`;
   if(context!==previewContext){previewContext=context;animations.clearDemo();}
   const root=$('scorebug-preview');
+  applyScorebugThemeFrame(root,game,preferences,{stale:delayed,redZone:isRedZone(game)});
   if(game){
-    const html=renderScorebug(game,{idPrefix:'preview',styleId:preferences.styleId,customTheme,racingRows:preferences.racingRows,orientation:preferences.orientation,demo:sample,stale:!sample&&(feedIsStale(snapshot.data,Boolean(snapshot.error))||game.timingStale)});
+    const html=renderScorebug(game,{idPrefix:'preview',styleId:preferences.styleId,customTheme,racingRows:preferences.racingRows,orientation:preferences.orientation,demo:sample,stale:delayed});
     if(html!==renderedSvg){root.innerHTML=html;renderedSvg=html;}animations.attach(preferences.orientation);
     label('game-title',titleOf(game));label('phase-badge',sample?'SAMPLE':phaseLabel(game));
     $('phase-badge').className=`status-pill${!sample&&game.isLive?' live':''}${!sample&&feedIsStale(snapshot.data,Boolean(snapshot.error))?' error':''}`;
@@ -517,6 +522,7 @@ function renderPreferences(){
   renderStyleFavorites();renderFavoriteLeagues();$('league-select').value=preferences.leagueId;$('game-league-select').value=preferences.leagueId;$('style-select').value=getScorebugStyle(preferences.styleId)?.id||'nfl-blades';
   syncSearchableSelects();
   $('dark-mode-toggle').checked=Boolean(preferences.darkMode);document.body.dataset.theme=preferences.darkMode?'dark':'light';
+  $('theme-mode-select').value=preferences.themeMode||'possession';$('theme-color-input').value=preferences.themeColor||'#245e46';$('theme-color-control').hidden=preferences.themeMode!=='custom';$('red-zone-accent-toggle').checked=preferences.redZoneAccent!==false;
   $('auto-favorite-teams-toggle').checked=preferences.autoFavoriteTeams!==false;
   $('taskbar-score-toggle').checked=Boolean(preferences.showTaskbarScore);
   label('style-note',styleDescription(preferences.styleId,sampleGame())||'The selected look uses the current sport’s scores and information.');renderStyleGallery();renderOtherLiveGames();
@@ -558,6 +564,9 @@ $('league-select').addEventListener('change',event=>changeSelection({leagueId:no
 $('game-league-select').addEventListener('change',event=>changeSelection({leagueId:normalizeLeague(event.target.value),gameId:null,date:null}));
 $('favorite-current-league').addEventListener('click',toggleFavoriteLeague);
 $('dark-mode-toggle').addEventListener('change',event=>updatePreferences({darkMode:event.target.checked}));
+$('theme-mode-select').addEventListener('change',event=>updatePreferences({themeMode:event.target.value}));
+$('theme-color-input').addEventListener('input',event=>updatePreferences({themeColor:event.target.value}));
+$('red-zone-accent-toggle').addEventListener('change',event=>updatePreferences({redZoneAccent:event.target.checked}));
 $('auto-favorite-teams-toggle').addEventListener('change',event=>{autoFavoritePaused=false;autoFavoriteSelection=null;updatePreferences({autoFavoriteTeams:event.target.checked});});
 $('taskbar-score-toggle').addEventListener('change',event=>updatePreferences({showTaskbarScore:event.target.checked}));
 $('style-select').addEventListener('change',event=>chooseStyle(event.target.value));

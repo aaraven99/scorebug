@@ -111,3 +111,4 @@
 .widget-page[data-desktop][data-content-alignment=top] .widget-toolbar{top:auto;bottom:auto}
 .widget-settings-icon{display:none!important}
 .widget-page[data-desktop] .widget-settings-icon{display:block!important;width:16px;height:16px}
+.widget-toolbar button:hover,.widget-toolbar a:hover{background:color-mix(in srgb,var(--scorebug-theme-color,#46533a) 42%,#141a16)}

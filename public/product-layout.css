@@ -3,7 +3,7 @@
   --ink: #1c2420;
   --muted: #67726b;
   --line: #d8ddd7;
-  --accent: #245e46;
+  --accent: var(--theme-accent, #245e46);
   --surface: #fff;
 }
 
@@ -126,6 +126,12 @@ body { background: var(--background); color: var(--ink); }
 .appearance-section { display: grid; align-items: start; gap: 15px; border: 1px solid var(--line); }
 .appearance-section p { font-size: 12px; }
 .appearance-options { display: grid; gap: 10px; }
+.theme-settings { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .9fr); align-items: start; gap: 18px; }
+.theme-settings-controls { display: grid; gap: 8px; }
+.theme-settings-controls > label:not(.appearance-toggle) { font-size: 12px; font-weight: 600; }
+.theme-settings-controls select { width: 100%; }
+.theme-settings-controls input[type="color"] { display: block; width: 72px; height: 38px; margin-top: 5px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+.theme-settings-controls .small-note { margin: 0; }
 .appearance-toggle { white-space: normal; }
 .animation-tools { padding: 0; }
 .watch-demo { margin: 13px 0 23px; }
@@ -150,7 +156,7 @@ button, select, input { accent-color: var(--accent); }
 .primary-button, .secondary-button { min-height: 40px; }
 :is(button, a, input, select, summary):focus-visible { outline-color: #36785a; outline-offset: 3px; }
 
-body[data-theme="dark"] { --background: #141916; --ink: #e8eee8; --muted: #a6b0a7; --line: #3a463e; --accent: #a8c49c; --surface: #202823; }
+body[data-theme="dark"] { --background: #141916; --ink: #e8eee8; --muted: #a6b0a7; --line: #3a463e; --accent: color-mix(in srgb, var(--scorebug-theme-color, #245e46) 55%, white); --surface: #202823; }
 body[data-theme="dark"] .app-tabs [role="tab"][aria-selected="true"] { color: #d6e8cc; }
 body[data-theme="dark"] .standby-shortcut, body[data-theme="dark"] .watch-feed-column, body[data-theme="dark"] .game-picker-details > summary, body[data-theme="dark"] .style-controls, body[data-theme="dark"] .settings-block { border-color: var(--line); background: var(--surface); }
 body[data-theme="dark"] .standby-shortcut-icon { background: #2b3a30; color: #d6e8cc; }
@@ -163,6 +169,7 @@ body[data-theme="dark"] .favorite-style-chip, body[data-theme="dark"] .favorite-
   .app-shell { padding: 0 18px; }
   .app-tabs { margin: 12px 0 20px; }
   .app-tabs [role="tab"] { flex: 1; padding: 0 8px; }
+  .theme-settings { grid-template-columns: 1fr; }
   .watch-pickers { grid-template-columns: 1fr; }
   .watch-league-select-row { width: min(260px, 68%); }
   .watch-feed-grid { grid-template-columns: 1fr; }

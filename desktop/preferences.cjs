@@ -118,11 +118,19 @@ function cleanPatch(patch) {
     if (typeof patch.racingRows !== 'number' || !Number.isFinite(patch.racingRows)) throw new TypeError('Invalid driver row count');
     clean.racingRows = Math.min(60, Math.max(3, Math.round(patch.racingRows)));
   }
+  if (Object.hasOwn(patch, 'themeMode')) {
+    if (!['possession', 'home', 'custom'].includes(patch.themeMode)) throw new TypeError('Invalid theme mode');
+    clean.themeMode = patch.themeMode;
+  }
+  if (Object.hasOwn(patch, 'themeColor')) {
+    if (typeof patch.themeColor !== 'string' || !/^#[\da-f]{6}$/i.test(patch.themeColor)) throw new TypeError('Invalid theme color');
+    clean.themeColor = patch.themeColor.toLowerCase();
+  }
   if (Object.hasOwn(patch, 'anchor')) {
     if (patch.anchor !== null && !ANCHORS.includes(patch.anchor)) throw new TypeError('Invalid position');
     clean.anchor = patch.anchor;
   }
-  for (const key of ['snapEnabled', 'locked', 'autoUpdates', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'showTaskbarScore']) {
+  for (const key of ['snapEnabled', 'locked', 'autoUpdates', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'showTaskbarScore', 'redZoneAccent']) {
     if (Object.hasOwn(patch, key)) {
       if (typeof patch[key] !== 'boolean') throw new TypeError(`Invalid ${key}`);
       clean[key] = patch[key];

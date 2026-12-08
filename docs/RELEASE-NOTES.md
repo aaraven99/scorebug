@@ -1,3 +1,8 @@
+# Scorebug 2.1.18
+
+- **Theme settings** color the app and game surfaces from the team with possession, the home team, or a custom color. Scorebugs get a matching edge; choices sync to floating games and Multiview.
+- **Red-zone edge** can be turned on or off. When a football feed reports the ball at or inside the opponent’s 20-yard line, a red gradient appears around that game’s scorebug.
+
 # Scorebug 2.1.17
 
 - **Floating multi-game view** shows up to four NFL, NBA, or college football matchups in the snapped scorebug. Add games from Watch; all saved feeds update and the board stays saved on your device. The separate Multiview page remains available.

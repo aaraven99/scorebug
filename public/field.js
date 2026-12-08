@@ -1,5 +1,7 @@
 import { localTeamLogo } from './team-assets.js';
 import { teamPalette } from './scorebug.js';
+import { resolveThemeColor } from './game-theme.js';
+import { sportFor } from './sports.js';
 
 const escape = (value) => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 const aliases = { WAS: 'WSH', JAC: 'JAX', LA: 'LAR' };
@@ -29,15 +31,20 @@ export function fieldSituation(game) {
   return { offense, defense, progress, firstDown, label: field, downDistance: game.downDistance || '' };
 }
 
-export function gameSurfaceColor(game, { stale = false } = {}) {
-  const possession = !stale && game?.phase === 'live' && game.possessionTeamId;
-  const offense = possession && [game.away, game.home].find(team => String(team?.id) === String(possession));
-  const color = offense?.color || game?.home?.color;
+export function gameSurfaceColor(game, options = {}) {
+  const { stale = false } = options;
+  const color = resolveThemeColor(game, options.preferences || options, { stale });
   if (typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)) return '#283039';
   // Darken light team colors so the white field marks stay legible.
   const channels = color.slice(1).match(/../g).map(channel => parseInt(channel, 16));
   const scale = 128 / Math.max(128, ...channels);
   return `#${channels.map(channel => Math.round(channel * scale).toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function isRedZone(game) {
+  if (sportFor(game) !== 'football') return false;
+  const situation = fieldSituation(game);
+  return Boolean(situation && situation.progress >= 80);
 }
 
 function endZone(team, side, x) {

@@ -127,6 +127,9 @@ test('the Game Center field follows confirmed possession and uses the home color
   assert.equal(gameSurfaceColor(input), '#004d5e');
   assert.match(renderField(input), /style="fill:#004d5e"/);
   assert.equal(gameSurfaceColor(input, { stale: true }), '#804000');
+  assert.equal(gameSurfaceColor(input, { themeMode: 'home' }), '#804000');
+  assert.equal(gameSurfaceColor(input, { themeMode: 'custom', themeColor: '#ffffff' }), '#808080');
+  assert.match(renderField(input, { preferences: { themeMode: 'home' } }), /style="fill:#804000"/);
   assert.equal(gameSurfaceColor({ ...input, phase: 'halftime' }), '#804000');
   assert.equal(gameSurfaceColor({ ...input, possessionTeamId: null }), '#804000');
   assert.equal(gameSurfaceColor({ ...input, possessionTeamId: input.home.id }), '#804000');

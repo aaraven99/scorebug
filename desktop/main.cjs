@@ -24,6 +24,9 @@ const DEFAULTS = Object.freeze({
   floatingGames: [],
   favoriteStyleIds: [],
   darkMode: false,
+  themeMode: 'possession',
+  themeColor: '#245e46',
+  redZoneAccent: true,
   autoFavoriteTeams: true,
   showTaskbarScore: false,
   team: null,
@@ -92,8 +95,8 @@ if (SMOKE_TEST) {
 if (process.platform === 'win32') app.setAppUserModelId('dev.aarav.scorebug');
 
 function publicPreferences() {
-  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, floatingGames, favoriteStyleIds, darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
-  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), floatingGames: floatingGames.map(item=>({...item})), favoriteStyleIds: [...favoriteStyleIds], darkMode, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
+  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, floatingGames, favoriteStyleIds, darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
+  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), floatingGames: floatingGames.map(item=>({...item})), favoriteStyleIds: [...favoriteStyleIds], darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
 }
 
 function orientationForAnchor(anchor) {

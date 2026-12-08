@@ -34,6 +34,14 @@ test('floating games validate NFL, NBA and college football games and reject bad
   assert.throws(() => cleanFloatingGames([{leagueId:'nfl',gameId:'401700001',date:'20260230'}]), /date/);
 });
 
+test('theme preferences accept only the supported modes, colors, and red-zone toggle', () => {
+  const patch = { themeMode: 'custom', themeColor: '#AABBCC', redZoneAccent: false };
+  assert.deepEqual(cleanPatch(patch), { themeMode: 'custom', themeColor: '#aabbcc', redZoneAccent: false });
+  assert.throws(() => cleanPatch({ themeMode: 'other' }), /theme mode/i);
+  assert.throws(() => cleanPatch({ themeColor: 'url(x)' }), /theme color/i);
+  assert.throws(() => cleanPatch({ redZoneAccent: 'yes' }), /redZoneAccent/);
+});
+
 test('Legacy desktop data retains row preferences and falls back to NFL and Blades', async () => {
   const { normalizePreferencePatch } = await import('../public/preferences-model.js');
   for (const racingRows of [3,6,20,22,40,60]) for (const styleAuto of [false,true]) {

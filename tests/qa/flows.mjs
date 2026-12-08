@@ -257,9 +257,27 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await appView(browse,'favorites');await browse.locator('[data-favorite-league-id="nba"]').click();await appView(browse,'watch');await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
       await appView(browse,'settings');
       await browse.locator('#dark-mode-toggle').check();await browse.waitForFunction(()=>document.body.dataset.theme==='dark');
-      equal((await prefs(browse)).darkMode,true);await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
+      equal((await prefs(browse)).darkMode,true);
+      await browse.locator('#theme-mode-select').selectOption('home');equal((await prefs(browse)).themeMode,'home','Home colors can be selected as the theme');
+      await browse.locator('#theme-mode-select').selectOption('custom');await browse.locator('#theme-color-input').fill('#123456');
+      await browse.waitForFunction(()=>getComputedStyle(document.documentElement).getPropertyValue('--scorebug-theme-color').trim()==='#123456');
+      equal((await prefs(browse)).themeColor,'#123456','Custom theme colors apply to the live preview');
+      await browse.locator('#red-zone-accent-toggle').uncheck();equal((await prefs(browse)).redZoneAccent,false,'Red-zone edge can be turned off');
+      await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
       await appView(browse,'settings');await browse.waitForFunction(()=>document.body.dataset.theme==='dark'&&document.querySelector('#dark-mode-toggle').checked);
+      equal((await prefs(browse)).themeMode,'custom','Theme choice survives a reload');equal((await prefs(browse)).themeColor,'#123456');equal((await prefs(browse)).redZoneAccent,false);
       if(pass===1)await screenshot(browse,'settings-dark-mode');
+      await appView(browse,'watch');if(pass===1)await screenshot(browse,'custom-scorebug-theme');
+      const redZone=await browse.evaluate(async()=>{
+        const [{renderScorebug},{applyScorebugThemeFrame},{isRedZone}]=await Promise.all([import('/scorebug.js'),import('/game-theme.js'),import('/field.js')]);
+        const game={id:'401700998',leagueId:'nfl',sport:'football',phase:'live',away:{id:'3',abbreviation:'AWY',name:'Away',color:'#e31837',score:14},home:{id:'8',abbreviation:'HME',name:'Home',color:'#013369',score:10},possessionTeamId:'3',period:4,clock:'3:20',downDistance:'1st & 10',fieldPosition:'HME 20'};
+        const root=document.querySelector('#scorebug-preview');root.innerHTML=renderScorebug(game,{idPrefix:'qa-red-zone',styleId:'nfl-blades'});
+        applyScorebugThemeFrame(root,game,{themeMode:'custom',themeColor:'#123456',redZoneAccent:true},{redZone:isRedZone(game)});
+        return {active:root.dataset.redZone==='true',gradient:getComputedStyle(root,'::before').backgroundImage.includes('linear-gradient')};
+      });
+      truth(redZone.active&&redZone.gradient,'A reported opponent-20 field position displays a red gradient frame');if(pass===1)await screenshot(browse,'red-zone-gradient-edge');
+      await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');await appView(browse,'settings');
+      await browse.locator('#theme-mode-select').selectOption('possession');await browse.locator('#red-zone-accent-toggle').check();
       await browse.locator('#auto-favorite-teams-toggle').uncheck();equal((await prefs(browse)).autoFavoriteTeams,false);await browse.locator('#auto-favorite-teams-toggle').check();equal((await prefs(browse)).autoFavoriteTeams,true);
       await browse.locator('#dark-mode-toggle').uncheck();await browse.waitForFunction(()=>document.body.dataset.theme==='light');
       await discovery.context.close();activePage=page;

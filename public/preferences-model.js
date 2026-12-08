@@ -1,6 +1,7 @@
 import { normalizeFantasyLineup } from './fantasy-lineup.js';
 import { DEFAULT_STYLE, SUPPORTED_SCOREBUG_STYLES } from './scorebug-styles.js';
 import { SUPPORTED_LEAGUES, getSupportedLeague } from './sports.js';
+import { normalizeThemeColor, normalizeThemeMode } from './game-theme.js';
 
 const ID = /^(?:\d{1,15}|(?:thescore|fox)-\d{1,15}|[a-z][a-z0-9.-]{0,39}:[a-zA-Z0-9_-]{1,48})$/;
 const LEAGUE = /^[a-z][a-z0-9.-]{0,39}$/;
@@ -90,11 +91,13 @@ export function normalizePreferencePatch(patch = {}) {
   if (Object.hasOwn(patch, 'date')) result.date = validDate(patch.date) ? patch.date : null;
   if (Object.hasOwn(patch, 'team')) result.team = typeof patch.team === 'string' && /^[A-Z]{2,4}$/.test(patch.team) ? patch.team : null;
   if (typeof patch.scale === 'number' && Number.isFinite(patch.scale)) result.scale = Math.min(1.8, Math.max(0.65, patch.scale));
+  if (Object.hasOwn(patch, 'themeMode')) result.themeMode = normalizeThemeMode(patch.themeMode);
+  if (Object.hasOwn(patch, 'themeColor')) result.themeColor = normalizeThemeColor(patch.themeColor);
   if (typeof patch.racingRows === 'number' && Number.isFinite(patch.racingRows)) result.racingRows = normalizeRacingRows(patch.racingRows);
   if (['horizontal', 'vertical'].includes(patch.orientation)) result.orientation = patch.orientation;
   if (Object.hasOwn(patch,'anchor') && patch.anchor === null) result.anchor = null;
   if (/^(?:top|bottom)-(?:left|center|right)$|^middle-(?:left|right)$|^center$/.test(patch.anchor || '')) result.anchor = patch.anchor;
-  for (const key of ['snapEnabled', 'locked', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'showTaskbarScore']) if (typeof patch[key] === 'boolean') result[key] = patch[key];
+  for (const key of ['snapEnabled', 'locked', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'showTaskbarScore', 'redZoneAccent']) if (typeof patch[key] === 'boolean') result[key] = patch[key];
   if (['top', 'bottom'].includes(patch.contentAlignment)) result.contentAlignment = patch.contentAlignment;
   return result;
 }

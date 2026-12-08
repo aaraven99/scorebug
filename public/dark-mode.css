@@ -27,7 +27,7 @@ body[data-theme="dark"] {
   --ink: #e8eee8;
   --muted: #a6b0a7;
   --line: #3a463e;
-  --accent: #a8c49c;
+  --accent: color-mix(in srgb, var(--scorebug-theme-color, #245e46) 55%, white);
 }
 body[data-theme="dark"] a { color: #b8d2ad; }
 body[data-theme="dark"] .standby-launch,
