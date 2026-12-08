@@ -6,6 +6,7 @@ import { createGameActivity } from './game-activity.js';
 import { createScoreAnimations } from './score-animation.js';
 import { getLeague } from './sports.js';
 import { gameLeague } from './preferences-model.js';
+import { MAX_MULTIVIEW_GAMES } from './release-capabilities.js';
 import { createFavoritesFeed } from './favorites.js';
 import { gameLabel } from './score-client.js';
 import { effectiveFloatingLayout, widgetPopupSize } from './widget-layout.js';
@@ -60,9 +61,9 @@ function favoriteMonitoringEnabled(){return desktop&&Boolean(preferences.autoSta
 function getFloatingSlots(){
   const manual=preferences.floatingGames||[];
   if(!favoriteMonitoringEnabled())return manual.map(slot=>({...slot}));
-  const automatic=favoritesFeed.result().games.slice(0,4).map(game=>({leagueId:gameLeague(game),gameId:game.id,date:null,liveGame:game,favoriteFeedDelayed:Boolean(game.favoriteFeedDelayed)}));
+  const automatic=favoritesFeed.result().games.slice(0,MAX_MULTIVIEW_GAMES).map(game=>({leagueId:gameLeague(game),gameId:game.id,date:null,liveGame:game,favoriteFeedDelayed:Boolean(game.favoriteFeedDelayed)}));
   const occupied=new Set(automatic.map(slot=>`${slot.leagueId}/${slot.gameId}`));
-  return [...automatic,...manual.filter(slot=>!occupied.has(`${slot.leagueId}/${slot.gameId}`))].slice(0,4);
+  return [...automatic,...manual.filter(slot=>!occupied.has(`${slot.leagueId}/${slot.gameId}`))].slice(0,MAX_MULTIVIEW_GAMES);
 }
 function syncFavoriteFeeds(){
   const enabled=favoriteMonitoringEnabled();

@@ -1,5 +1,9 @@
 # Asset sources and notices
 
+The repository retains historical logo files for old renderer fixtures. The
+currently selectable product is NFL, NBA, and college football with Blades;
+historical asset rows below do not imply that other leagues are enabled.
+
 ## NFL team logos
 
 The original PNG files in `public/logos/` were retrieved on November 26, 2026. Thirty-one use artwork listed in ESPN's [NFL teams catalog](https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=40); Chicago uses the catalog's secondary C logo. The Rams use the original full-color monogram from the team's own brand asset archive, as described below. They are bundled so the scorebug can display every team without fetching images from a remote CDN.

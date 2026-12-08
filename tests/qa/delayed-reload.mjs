@@ -14,7 +14,7 @@ export async function runDelayedReloadFlow({page,context,baseURL,pass,engine,che
       await waitBoard(page,'#scorebug-preview svg.scorebug','nfl');
       await page.selectOption('#league-select','nba');
       await waitBoard(page,'#scorebug-preview svg.scorebug','nba',style);
-      await page.locator('#other-games summary').click();
+      if(!await page.locator('#other-games').evaluate(node=>node.open))await page.locator('#other-games summary').click();
       await page.selectOption('#game-select',initialGame);
 
       const opened=context.waitForEvent('page');await page.locator('#game-center-button').click();center=await opened;

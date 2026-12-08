@@ -42,7 +42,7 @@ contextBridge.exposeInMainWorld('scorebugDesktop', {
     ipcRenderer.on('scorebug:details:presentation', listener);
     return () => ipcRenderer.removeListener('scorebug:details:presentation', listener);
   },
-  showDetails: (side) => ipcRenderer.invoke('scorebug:details:show', side),
+  showDetails: (side, input) => ipcRenderer.invoke('scorebug:details:show', side, input),
   setDefaultDetailsSide: (side) => ipcRenderer.invoke('scorebug:details:default-side', side),
   setDetailsGameId: (gameId) => ipcRenderer.invoke('scorebug:details:game-id', gameId),
   setDetailsContext: (context) => ipcRenderer.invoke('scorebug:details:context', context),

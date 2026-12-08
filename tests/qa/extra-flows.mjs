@@ -241,17 +241,13 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
     evidence.favoriteRemoval=await verifyFavoriteRemovalDuringLogoFailure({page,net,pass,engine,equal,truth,prefs,directories});
   });
 
-  await check(`p${pass}:style-gallery-search-sport-filter-and-empty-recovery`,async()=>{
+  await check(`p${pass}:blades-only-style-and-animation-preview`,async()=>{
     await choose('nba','nfl-blades');
     await appView(page,'styles');
-    if(await page.locator('#style-browser').isHidden())await page.locator('#style-browser-toggle').click();
-    await page.locator('#all-styles').check();await page.locator('#favorite-styles-only').uncheck();
-    await page.locator('#style-search').fill('Blades');
-    equal(await page.locator('.style-card').count(),1);equal(await page.locator('.style-card').getAttribute('data-style-id'),'nfl-blades');
-    await page.locator('#all-styles').uncheck();equal(await page.locator('.style-card').count(),1);
-    await page.locator('#all-styles').check();await page.locator('#style-search').fill('zz-no-style-qa');equal(await page.locator('.style-card').count(),0);
-    await page.locator('.style-gallery-empty button').click();equal(await page.locator('.style-card').count(),1);
-    await page.locator('#style-browser-close').click();
+    equal(await page.locator('#style-select option').evaluateAll(nodes=>nodes.map(node=>node.value)),['nfl-blades']);
+    equal(await page.locator('#style-browser-toggle,#favorite-styles,#style-browser').count(),0,'The one-style release has no redundant gallery or style favorites');
+    truth(await page.locator('#style-animation-preview svg.scorebug').isVisible(),'Animation preview renders against the current style');
+    truth(await page.locator('#demo-play').isVisible(),'Animation demo remains available in Styles');
   });
 
   await check(`p${pass}:retired-league-and-style-link-falls-back`,async()=>{
@@ -266,6 +262,7 @@ export async function runExtraFlows({page,context,net,pass,engine,check,equal,tr
     await choose('nfl','nfl-blades');await appView(page,'styles');
     await page.locator('#custom-design-name').fill('Night Shift');
     await page.locator('#custom-panel-mode').selectOption('custom');
+    truth(await page.locator('#custom-away-color').isEnabled()&&await page.locator('#custom-home-color').isEnabled(),'Custom team panel colors enable after selection');
     await page.locator('#custom-away-color').fill('#14304a');
     await page.locator('#custom-home-color').fill('#004c45');
     await page.locator('#custom-background-color').fill('#111820');

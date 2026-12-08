@@ -130,6 +130,10 @@ function cleanPatch(patch) {
     if (typeof patch.themeColor !== 'string' || !/^#[\da-f]{6}$/i.test(patch.themeColor)) throw new TypeError('Invalid theme color');
     clean.themeColor = patch.themeColor.toLowerCase();
   }
+  if (Object.hasOwn(patch, 'appearanceMode')) {
+    if (!['system', 'light', 'dark'].includes(patch.appearanceMode)) throw new TypeError('Invalid appearance mode');
+    clean.appearanceMode = patch.appearanceMode;
+  }
   if (Object.hasOwn(patch, 'anchor')) {
     if (patch.anchor !== null && !ANCHORS.includes(patch.anchor)) throw new TypeError('Invalid position');
     clean.anchor = patch.anchor;

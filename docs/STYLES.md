@@ -1,10 +1,19 @@
 # Scorebug styles
 
-Choose a sport first, then a style. The sport controls the score, clock, statistics and animations. The style controls how those details look. For example, NBA games can use Blades while keeping basketball information.
+The current product has one selectable built-in scorebug: **Blades**. NFL,
+NBA, and college football use the same Blades artwork with sport-specific score,
+clock, timeout, and event information. User-created Blades designs are saved
+separately under Styles.
 
-Click the star beside **Scorebug style** to save the current look, or star any card in **Browse styles**. Saved looks appear in **Favorite styles** for quick switching. Turn on **Favorites only** in the browser to see just those cards; search and the **All sports** filter still work. Starring a card saves it without changing your game or active style. Click its name or preview to use it.
+The reference catalog below remains in the repository for historical renderer
+regression tests. Its entries are not selectable from the app or API. It is
+documentation of older experiments and source references, not a list of active
+styles.
 
-These responsive styles include 83 score and timing layouts inspired by the Scorebug Reference Atlas, plus the original Pitwall timing tower. The dates identify the reference era. Rows marked “example” give the date of that example. Scorebug uses its own layouts and licensed open fonts. Normal and Side views both support the full catalogue.
+The historical set includes layouts inspired by the Scorebug Reference Atlas
+and an original timing tower. The dates identify the reference era. Rows marked
+“example” give the date of that example. Scorebug uses its own layouts and
+licensed open fonts. The current release exposes Blades only.
 
 The atlas’s multiview reference (67) is a video-viewing interface. Timing styles 60–66 provide the scorebug portion; the app does not include broadcast video or onboard footage.
 

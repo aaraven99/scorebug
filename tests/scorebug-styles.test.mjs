@@ -22,7 +22,7 @@ test('the catalogue covers every score/timing reference and excludes the TV mult
  }
  assert.equal(getScorebugStyle('nfl-blades').name,'Blades');
  assert.equal(getScorebugStyle('nfl-cbs-eyebar').name,'Deconstructed Pod');
- assert.equal(defaultStyleForSport('basketball'),'nba-nbc-pods');
+ for(const sport of ['football','basketball','baseball','racing'])assert.equal(defaultStyleForSport(sport),DEFAULT_STYLE,`${sport} defaults to the only enabled built-in style`);
  const pitwall=getScorebugStyle('f1-pitwall');
  assert.equal(pitwall.name,'Pitwall');assert.equal(pitwall.era,'2026');assert.equal(pitwall.referenceNumber,null);
 });

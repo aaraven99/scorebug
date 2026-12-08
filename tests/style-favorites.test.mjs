@@ -28,5 +28,5 @@ test('favorite leagues normalize supported league IDs, deduplicate, and preserve
   assert.deepEqual(normalizeFavoriteLeagueIds(SUPPORTED_LEAGUES.map(league=>league.id)),['nfl','nba','cfb']);
   for(const value of [undefined,null,{},'nba',42])assert.deepEqual(normalizeFavoriteLeagueIds(value),[]);
   assert.deepEqual(normalizePreferencePatch({favoriteLeagueIds:['nhl','mlb','nhl','invalid']}),{favoriteLeagueIds:[]});
-  assert.deepEqual(normalizePreferencePatch({darkMode:true}),{darkMode:true});
+  assert.deepEqual(normalizePreferencePatch({darkMode:true}),{darkMode:true,appearanceMode:'dark'});
 });

@@ -14,6 +14,8 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const sides = ['away', 'home', 'comparison'];
 let side = sides.includes(params.get('side')) ? params.get('side') : 'home';
+const inputMode = params.get('input') === 'keyboard' ? 'keyboard' : 'pointer';
+document.body.dataset.input = inputMode;
 let presentation = { side, direction: params.get('direction') || (side === 'away' ? 'left' : 'right'), orientation: params.get('orientation') || 'horizontal', phase: 'closed' };
 // Embedded/native stats must wait for the source widget's identity.
 if (params.has('embedded') || window.scorebugDesktop) presentation.gameId = null;
@@ -54,6 +56,7 @@ function applyPresentation(value) {
   for (const key of ['teamColor', 'teamFill', 'teamBorder', 'teamInk']) if (validColor(value[key])) next[key] = value[key];
   const wasClosed = presentation.phase === 'closed';
   presentation = next; side = next.side;
+  document.body.dataset.input = value.input === 'keyboard' || inputMode === 'keyboard' ? 'keyboard' : 'pointer';
   document.body.dataset.direction = next.direction;
   document.body.dataset.orientation = next.orientation;
   drawBlade();

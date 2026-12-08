@@ -2,9 +2,10 @@ import { getSupportedLeague as getLeague, DEFAULT_LEAGUE } from './sports.js';
 import { DEFAULT_STYLE } from './scorebug-styles.js';
 import { supportedGameId, leagueOfId, validDate, normalizeRacingRows } from './preferences-model.js';
 import { saveUserState } from './user-state-storage.js';
+import { MAX_MULTIVIEW_GAMES } from './release-capabilities.js';
 
 export const STANDBY_STORAGE_KEY = 'scorebug.standby.v1';
-export const MAX_STANDBY_SLOTS = 4;
+export const MAX_STANDBY_SLOTS = MAX_MULTIVIEW_GAMES;
 
 export function normalizeStandbySlot(value = {}, index = 0) {
   const leagueId = getLeague(value?.leagueId)?.id || DEFAULT_LEAGUE;

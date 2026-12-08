@@ -5,20 +5,18 @@ const CHECK_INTERVAL = 60 * 60 * 1000;
 
 function updateMode({ isPackaged, platform, portable }) {
   if (!isPackaged) return 'development';
-  if (platform === 'darwin') return 'manual-mac';
   if (platform !== 'win32') return 'unsupported';
   return portable ? 'portable' : 'installed';
 }
 
 function modeMessage(mode, automatic) {
-  if (mode === 'manual-mac') return 'Download the latest Mac version to update. Your saved teams, style and position carry over.';
   if (mode === 'portable') return 'Install Scorebug to receive automatic updates.';
   if (mode !== 'installed') return 'Updates are available in the installed Windows app.';
   return automatic ? 'Scorebug checks for updates automatically.' : 'Automatic checks are off. You can check for updates here.';
 }
 
 /**
- * Coordinates the standard NSIS updater. Electron and electron-updater are
+ * Coordinates the standard Windows NSIS updater. Electron and electron-updater are
  * injected so a test can exercise the lifecycle without downloading or running
  * an installer. The renderer can request actions, never supply a feed URL.
  */
@@ -27,11 +25,9 @@ class UpdateController {
     currentVersion,
     isPackaged,
     platform,
-    arch = process.arch,
     portable = false,
     automatic = true,
     createUpdater,
-    checkMacRelease,
     onStateChanged = () => {},
     onAutomaticChanged = () => {},
     onBeforeRestart = () => {},
@@ -50,9 +46,7 @@ class UpdateController {
       automatic: Boolean(automatic),
       message: modeMessage(this.mode, automatic)
     };
-    if (this.mode === 'manual-mac') this.state.downloadURL = `https://github.com/aaraven99/scorebug/releases/latest/download/Scorebug-Mac-${arch === 'arm64' ? 'Apple-Silicon' : 'Intel'}.dmg`;
     this.createUpdater = createUpdater;
-    this.checkMacRelease = checkMacRelease;
     this.onStateChanged = onStateChanged;
     this.onAutomaticChanged = onAutomaticChanged;
     this.onBeforeRestart = onBeforeRestart;
@@ -175,7 +169,7 @@ class UpdateController {
     this.periodicTimer?.unref?.();
   }
 
-  canCheck() { return this.mode === 'installed' || (this.mode === 'manual-mac' && typeof this.checkMacRelease === 'function'); }
+  canCheck() { return this.mode === 'installed'; }
 
   checkForUpdates({ manual = true } = {}) {
     if (this.stopped || !this.canCheck() || this.restarting || this.state.status === 'ready' || (!manual && !this.state.automatic)) {
@@ -188,18 +182,6 @@ class UpdateController {
       if (this.stopped || (!manual && !this.state.automatic)) return this.getState();
       this.publish({ status: 'checking', availableVersion: null, percent: null, message: 'Checking for updates…' });
       try {
-        if (this.mode === 'manual-mac') {
-          const version = await this.checkMacRelease();
-          const parts = /^\d+\.\d+\.\d+$/.test(version) ? version.split('.').map(Number) : null;
-          if (!parts) throw Error('Invalid release version');
-          const current = this.state.currentVersion.split('.').map(Number);
-          const delta = parts.findIndex((part, index) => part !== current[index]);
-          const newer = delta !== -1 && parts[delta] > current[delta];
-          this.publish(newer
-            ? { status: 'ready', availableVersion: version, message: 'A new Mac version is ready to download.' }
-            : { status: 'up-to-date', message: 'You have the latest version.' });
-          return this.getState();
-        }
         const updater = this.ensureUpdater();
         const result = await updater.checkForUpdates();
         // Keep one operation in flight through the download, not only through

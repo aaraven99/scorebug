@@ -404,35 +404,14 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
           }
           check('Real Windows move-release messages snap off-center edge drags and switch side/top orientation');
         }
-        if (process.platform === 'darwin') {
-          assert.equal(widget.isVisibleOnAllWorkspaces(), true);
-          const helper = packaged ? path.join(process.resourcesPath,'mac-mouse-release') : path.join(__dirname,'native','bin','mac-mouse-release');
-          const probe = await execFileAsync(helper,['--probe'],{timeout:3000});
-          assert.match(probe.stdout.trim(),/^[01]$/);
-          for (const anchor of ['middle-left','middle-right','top-center']) {
-            await evaluate('window.scorebugDesktop.setPreferences({anchor:null,snapEnabled:true})');
-            await pause(180);
-            const previous = widget.getBounds(), area = screen.getDisplayMatching(previous).workArea;
-            const release = anchor === 'top-center' ? {x:area.x+(area.width-previous.width)*.35,y:area.y+8}
-              : {x:anchor==='middle-left'?area.x+8:area.x+area.width-previous.width-8,y:area.y+(area.height-previous.height)*.35};
-            // This is an AppKit-window/real helper integration check. Synthetic
-            // input injection is deliberately not used or granted permission.
-            widget.emit('will-move',{preventDefault(){}},{...previous,...release});
-            widget.setBounds({...previous,...release});
-            await waitFor(`Mac release observer snaps ${anchor}`,async()=> (await evaluate('window.scorebugDesktop.getState()')).anchor===anchor,4000);
-            assert.equal((await evaluate('window.scorebugDesktop.getState()')).preferences.orientation,anchor==='top-center'?'horizontal':'vertical');
-          }
-          check('Mac all-spaces floating window and real CoreGraphics release helper support side/top snap integration');
-        }
-
         await evaluate('window.scorebugDesktop.setPreferences({ locked: true })');
         await waitFor('Locked state in the renderer', () => evaluate(`document.body.dataset.locked === 'true' && document.documentElement.dataset.desktopLocked === 'true'`), 3000);
         assert.equal((await evaluate('window.scorebugDesktop.getState()')).locked, true);
         assert.deepEqual(await readDragRegions(), { team: 'no-drag', target: 'no-drag', toolbar: 'no-drag' });
-        if (process.platform === 'win32' || process.platform === 'darwin') assert.equal(widget.isMovable(), false);
+        if (process.platform === 'win32') assert.equal(widget.isMovable(), false);
         assert.equal(JSON.parse(fs.readFileSync(preferencesPath, 'utf8')).locked, true);
         await evaluate('window.scorebugDesktop.setPreferences({ locked: false, anchor: "bottom-center" })');
-        if (process.platform === 'win32' || process.platform === 'darwin') assert.equal(widget.isMovable(), true);
+        if (process.platform === 'win32') assert.equal(widget.isMovable(), true);
         check('Lock changes reach the OS, renderer, IPC state and persistent preferences');
 
         await evaluate('window.scorebugDesktop.openSettings()');
@@ -638,9 +617,8 @@ async function runNativeSmoke({ widget, screen, origin, getSettings, getDetails,
         const waitForCompactRestore = async (label, ready) => {
           let observed;
           try {
-            // On macOS, closed/visible can precede the Dock restoring its work
-            // area. Require the original bounds and preferences to stay exact
-            // beyond the 350 ms native move debounce, not just match once.
+            // Require the original bounds and preferences to stay exact beyond
+            // the native move debounce, not just match once.
             await waitFor(label, async () => {
               if (!await ready()) return false;
               const bounds = widget.getBounds();

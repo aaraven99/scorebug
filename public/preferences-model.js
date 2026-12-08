@@ -2,6 +2,7 @@ import { normalizeFantasyLineup } from './fantasy-lineup.js';
 import { DEFAULT_STYLE, SUPPORTED_SCOREBUG_STYLES } from './scorebug-styles.js';
 import { SUPPORTED_LEAGUES, getSupportedLeague } from './sports.js';
 import { normalizeThemeColor, normalizeThemeMode } from './game-theme.js';
+import { MAX_MULTIVIEW_GAMES } from './release-capabilities.js';
 
 const ID = /^(?:\d{1,15}|(?:thescore|fox)-\d{1,15}|[a-z][a-z0-9.-]{0,39}:[a-zA-Z0-9_-]{1,48})$/;
 const LEAGUE = /^[a-z][a-z0-9.-]{0,39}$/;
@@ -73,12 +74,15 @@ export function normalizeFloatingGames(value) {
     if (seen.has(key)) continue;
     seen.add(key);
     result.push({ leagueId: item.leagueId, gameId: item.gameId, date });
-    if (result.length === 4) break;
+    if (result.length === MAX_MULTIVIEW_GAMES) break;
   }
   return result;
 }
 export function normalizeFloatingLayout(value) {
   return value === 'stacked' ? 'stacked' : 'side-by-side';
+}
+export function normalizeAppearanceMode(value) {
+  return ['system', 'light', 'dark'].includes(value) ? value : 'system';
 }
 export function normalizePreferencePatch(patch = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return {};
@@ -97,6 +101,8 @@ export function normalizePreferencePatch(patch = {}) {
   if (typeof patch.scale === 'number' && Number.isFinite(patch.scale)) result.scale = Math.min(1.8, Math.max(0.65, patch.scale));
   if (Object.hasOwn(patch, 'themeMode')) result.themeMode = normalizeThemeMode(patch.themeMode);
   if (Object.hasOwn(patch, 'themeColor')) result.themeColor = normalizeThemeColor(patch.themeColor);
+  if (Object.hasOwn(patch, 'appearanceMode')) result.appearanceMode = normalizeAppearanceMode(patch.appearanceMode);
+  else if (typeof patch.darkMode === 'boolean') result.appearanceMode = patch.darkMode ? 'dark' : 'light';
   if (typeof patch.racingRows === 'number' && Number.isFinite(patch.racingRows)) result.racingRows = normalizeRacingRows(patch.racingRows);
   if (['horizontal', 'vertical'].includes(patch.orientation)) result.orientation = patch.orientation;
   if (Object.hasOwn(patch,'anchor') && patch.anchor === null) result.anchor = null;

@@ -1,16 +1,14 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, Tray, nativeImage, screen, ipcMain, globalShortcut, shell, dialog, session, net } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, screen, ipcMain, globalShortcut, shell, dialog, session } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
-const { spawn } = require('node:child_process');
 const { ANCHORS, ANCHOR_LABELS, anchorBounds, clampBounds, nearestAnchor, displayForBounds, contentAlignmentForAnchor, widgetSize, containsPoint, detailsPlacement, detailsWindowShape, teamAtPoint, hoverBridge } = require('./geometry.cjs');
 const { HoverIntent } = require('./hover.cjs');
 const { UpdateController } = require('./updates.cjs');
 const { DetailsLifecycle } = require('./details-lifecycle.cjs');
-const { FullscreenTransitions } = require('./fullscreen.cjs');
 const { cleanPatch, cleanSavedPreferences, cleanDetailsContext, cleanDetailsRegions, setFavoriteStyleCatalog } = require('./preferences.cjs');
 
 const DEFAULTS = Object.freeze({
@@ -25,6 +23,7 @@ const DEFAULTS = Object.freeze({
   floatingLayout: 'side-by-side',
   favoriteStyleIds: [],
   darkMode: false,
+  appearanceMode: 'system',
   themeMode: 'possession',
   themeColor: '#245e46',
   redZoneAccent: true,
@@ -49,16 +48,16 @@ const SMOKE_TEST = process.argv.includes('--smoke-test') && (!app.isPackaged || 
 let widget = null;
 let settings = null;
 let gameCenter = null;
-let gameCenterFullscreen = null;
+let gameCenterFullscreen = false;
 let restoreWidgetAfterGameCenter = false;
 let details = null;
 let detailsSide = null;
 let detailsPresentation = null;
+let detailsInputMode = 'pointer';
 // The visible widget owns hover context independently of Automatic preferences.
 let detailsGameId = null;
 let detailsLeagueId = 'nfl';
 let renderedDetailsLayout = null;
-let macMoveWatcher = null;
 let pendingDetails = null;
 let defaultDetailsSide = 'home';
 let detailsExplicit = false;
@@ -79,7 +78,6 @@ let boundsGuardTimer = null;
 let moveTimer = null;
 let nativeMoveInProgress = false;
 let moveReleasePending = false;
-let macManualMove = false;
 let quitting = false;
 let quitCleanupDone = false;
 let dynamicFloatingCount = 0;
@@ -89,20 +87,18 @@ let favoriteShowPending = false;
 let updates = null;
 let smokeExitCode = 0;
 let scorebugDimensions, getLeague, normalizePreferencePatch, leagueOfId;
+let capabilities = null;
 
 app.setName('Scorebug');
 if (SMOKE_TEST) {
-  // Hosted Intel Mac runners have no usable GPU. Keep real native windows and
-  // sandboxing, but use CPU compositing for their screenshot-based smoke run.
-  if (process.env.SCOREBUG_SMOKE_SOFTWARE_RENDERING === '1') app.disableHardwareAcceleration();
   const temporaryUserData = process.env.SCOREBUG_SMOKE_USER_DATA || fs.mkdtempSync(path.join(os.tmpdir(), 'scorebug-smoke-'));
   app.setPath('userData', temporaryUserData);
 }
 if (process.platform === 'win32') app.setAppUserModelId('dev.aarav.scorebug');
 
 function publicPreferences() {
-  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, floatingGames, floatingLayout, favoriteStyleIds, darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, autoStartFavoriteGames, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
-  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), floatingGames: floatingGames.map(item=>({...item})), floatingLayout, favoriteStyleIds: [...favoriteStyleIds], darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, autoStartFavoriteGames, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
+  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, floatingGames, floatingLayout, favoriteStyleIds, darkMode, appearanceMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, autoStartFavoriteGames, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
+  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), floatingGames: floatingGames.map(item=>({...item})), floatingLayout, favoriteStyleIds: [...favoriteStyleIds], darkMode, appearanceMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, autoStartFavoriteGames, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
 }
 
 function orientationForAnchor(anchor) {
@@ -112,7 +108,7 @@ function orientationForAnchor(anchor) {
 function supportedNativePreferences(clean) {
   const normalized = normalizePreferencePatch?.(clean);
   if (!normalized) return clean;
-  for (const key of ['leagueId', 'styleId', 'gameId', 'floatingGames', 'floatingLayout']) {
+  for (const key of ['leagueId', 'styleId', 'gameId', 'floatingGames', 'floatingLayout', 'appearanceMode', 'darkMode']) {
     if (Object.hasOwn(normalized, key)) clean[key] = normalized[key];
   }
   if (clean.favorites) clean.favorites = clean.favorites.filter(item => getLeague(item.leagueId));
@@ -183,12 +179,13 @@ function publishUpdateState(value) {
 function currentSize(workArea) {
   const league = getLeague?.(preferences.leagueId);
   const dimensions = scorebugDimensions?.({ leagueId: preferences.leagueId, sport: league?.sport, kind: league?.kind }, preferences);
-  const boardCount=Math.max(preferences.floatingGames.length,dynamicFloatingCount);
+  const maxGames = capabilities?.features?.multiviewGames || 4;
+  const boardCount=Math.min(maxGames, Math.max(preferences.floatingGames.length,dynamicFloatingCount));
   return widgetSize(preferences.scale, preferences.orientation, workArea, dimensions, boardCount||1, preferences.floatingLayout);
 }
 
 function syncBackgroundLaunch() {
-  if (!app.isPackaged || !['win32','darwin'].includes(process.platform)) return;
+  if (!app.isPackaged || !capabilities?.platforms?.nativeDesktop?.includes(process.platform)) return;
   try {
     app.setLoginItemSettings({
       openAtLogin: Boolean(preferences.autoStartFavoriteGames),
@@ -253,7 +250,6 @@ function setPreferences(patch) {
 }
 
 function finishMove({ snap = true } = {}) {
-  macManualMove = false;
   if (!widget || widget.isDestroyed() || applyingBounds || nativeMoveInProgress || preferences.locked) return;
   clearTimeout(moveTimer);
   moveReleasePending = false;
@@ -268,38 +264,8 @@ function finishMove({ snap = true } = {}) {
   publishPreferences();
 }
 
-function macDownloadURL() {
-  return `https://github.com/aaraven99/scorebug/releases/latest/download/Scorebug-Mac-${process.arch === 'arm64' ? 'Apple-Silicon' : 'Intel'}.dmg`;
-}
-
-function watchMacDragRelease() {
-  if (macMoveWatcher || process.platform !== 'darwin' || applyingBounds) return;
-  const helper = app.isPackaged ? path.join(process.resourcesPath, 'mac-mouse-release') : path.join(__dirname, 'native', 'bin', 'mac-mouse-release');
-  if (!fs.existsSync(helper)) return;
-  nativeMoveInProgress = true;
-  clearTimeout(moveTimer);
-  const watcher = spawn(helper, [], { stdio: 'ignore', timeout: 120_000 });
-  macMoveWatcher = watcher;
-  let handled = false;
-  const finish = (success) => {
-    if (handled) return;
-    handled = true;
-    if (macMoveWatcher === watcher) macMoveWatcher = null;
-    if (quitting || !widget || widget.isDestroyed()) return;
-    nativeMoveInProgress = false;
-    macManualMove = false;
-    // If the OS query fails, retain free placement. Never snap while a held
-    // drag might still be in progress. The menu's explicit positions still work.
-    if (success) finishNativeMove();
-    else finishMove({ snap: false });
-  };
-  watcher.once('error', () => finish(false));
-  watcher.once('exit', (code) => finish(code === 0));
-}
-
 function finishNativeMove() {
   nativeMoveInProgress = false;
-  macManualMove = false;
   if (applyingBounds || !widget || widget.isDestroyed() || preferences.locked) return;
   moveReleasePending = true;
   clearTimeout(moveTimer);
@@ -345,7 +311,7 @@ function publishDetailsSide() {
 
 function getDetailsPresentation() {
   if (!details || details.isDestroyed() || !detailsPresentation) return null;
-  return { ...detailsPresentation, gameId: detailsGameId, leagueId: detailsLeagueId, styleId: preferences.styleId, phase: detailsLifecycle.phaseFor(details) };
+  return { ...detailsPresentation, gameId: detailsGameId, leagueId: detailsLeagueId, styleId: preferences.styleId, input: detailsInputMode, phase: detailsLifecycle.phaseFor(details) };
 }
 
 function setDetailsContext(value) {
@@ -431,10 +397,11 @@ function finishDetailsExit(win) {
     // the renderer and let only the latest requested team's blade unfold.
     detailsSide = next.side;
     detailsExplicit = next.focus;
+    detailsInputMode = next.input;
     hoverIntent.opened();
     placeDetails();
     publishDetailsSide();
-    detailsLifecycle.open(win);
+    detailsLifecycle.open(win, { instant: next.input === 'keyboard' });
     if (next.focus) { win.show(); win.focus(); }
     publishDetailsVisibility();
     return;
@@ -467,15 +434,17 @@ function closeDetails({ dismissed = false, immediate = false } = {}) {
   }
 }
 
-function showDetails({ focus = false, side = defaultDetailsSide } = {}) {
+function showDetails({ focus = false, side = defaultDetailsSide, input = 'pointer' } = {}) {
   cleanDetailsSide(side);
+  input = input === 'keyboard' ? 'keyboard' : 'pointer';
   if (quitting || !widget || widget.isDestroyed() || nativeMoveInProgress || !widget.isVisible()) return;
   hoverIntent.opened();
+  detailsInputMode = input;
   if (details && !details.isDestroyed()) {
     const phase = detailsLifecycle.phaseFor(details);
     if (detailsSide !== side && details.isVisible() && phase !== 'closed') {
-      pendingDetails = { side, focus: detailsExplicit || focus };
-      detailsLifecycle.close(details);
+      pendingDetails = { side, focus: detailsExplicit || focus, input };
+      detailsLifecycle.close(details, { immediate: input === 'keyboard' });
       return;
     }
     pendingDetails = null;
@@ -484,7 +453,7 @@ function showDetails({ focus = false, side = defaultDetailsSide } = {}) {
     detailsExplicit = detailsExplicit || focus;
     placeDetails();
     if (changed) publishDetailsSide();
-    if (details.isVisible() && (phase === 'closing' || phase === 'closed' || changed)) detailsLifecycle.open(details);
+    if (details.isVisible() && (phase === 'closing' || phase === 'closed' || changed || input === 'keyboard')) detailsLifecycle.open(details, { instant: input === 'keyboard' });
     if (focus && details.isVisible()) { details.show(); details.focus(); }
     return;
   }
@@ -518,13 +487,12 @@ function showDetails({ focus = false, side = defaultDetailsSide } = {}) {
   applyDetailsShape(win, placement.presentation);
   win.setMenu(null);
   win.setAlwaysOnTop(true, 'floating');
-  if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   secureWindow(win);
   win.once('ready-to-show', () => {
     if (details !== win || win.isDestroyed() || quitting || !widget || widget.isDestroyed() || nativeMoveInProgress) return;
     if (detailsExplicit) { win.show(); win.focus(); }
     else win.showInactive();
-    detailsLifecycle.open(win);
+    detailsLifecycle.open(win, { instant: detailsInputMode === 'keyboard' });
     publishDetailsVisibility();
   });
   win.on('closed', () => {
@@ -540,9 +508,9 @@ function showDetails({ focus = false, side = defaultDetailsSide } = {}) {
     publishDetailsPresentation();
   });
   win.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape') { event.preventDefault(); closeDetails({ dismissed: true }); }
+    if (input.type === 'keyDown' && input.key === 'Escape') { event.preventDefault(); closeDetails({ dismissed: true, immediate: true }); }
   });
-  const query = new URLSearchParams({ desktop: '1', ...placement.presentation, phase: 'closed' });
+  const query = new URLSearchParams({ desktop: '1', ...placement.presentation, input: detailsInputMode, phase: 'closed' });
   win.loadURL(`${origin}/details.html?${query}`).catch((error) => {
     if (details === win && !win.isDestroyed()) {
       console.warn(`Scorebug details could not open: ${error.message}`);
@@ -683,7 +651,6 @@ function createWidget() {
   preferences.bounds = initialBounds;
   preferences.displayId = display.id;
   widget.setAlwaysOnTop(true, 'floating');
-  if (process.platform === 'darwin') widget.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   widget.setMenu(null);
   secureWindow(widget);
   widget.once('ready-to-show', () => {
@@ -706,20 +673,13 @@ function createWidget() {
     else if (applyingBounds) return;
     else {
       if (process.platform === 'win32') nativeMoveInProgress = true;
-      if (process.platform === 'darwin') {
-        // Electron emits will-move only for manual movement. Keep a fallback
-        // for an unavailable helper, without treating Dock/Spaces moves as drags.
-        macManualMove = true;
-        watchMacDragRelease();
-      }
       closeDetails({ immediate: true });
     }
   });
   widget.on('move', () => {
-    // Passive HWND, Dock and Spaces notifications must preserve the anchor.
-    // Mac manual drags normally finish through the physical-release helper;
-    // only a real will-move may enable its free-placement fallback below.
-    if (process.platform === 'win32' || (process.platform === 'darwin' && !macManualMove) || applyingBounds || nativeMoveInProgress || moveReleasePending) return;
+    // Windows snapping is deferred until WM_EXITSIZEMOVE, rather than a debounce
+    // that could fire while the user is still dragging.
+    if (process.platform === 'win32' || applyingBounds || nativeMoveInProgress || moveReleasePending) return;
     closeDetails({ immediate: true });
     clearTimeout(moveTimer);
     // Save free placement on other platforms. Windows snapping is deferred until
@@ -749,7 +709,7 @@ function createWidget() {
 
 function getGameCenterState() {
   const open = Boolean(gameCenter && !gameCenter.isDestroyed());
-  return { open, fullscreen: open && Boolean(gameCenterFullscreen?.value) };
+  return { open, fullscreen: open && gameCenterFullscreen };
 }
 
 function publishGameCenterState() {
@@ -768,7 +728,13 @@ function restoreFloatingWidget() {
 function setGameCenterFullscreen(fullscreen) {
   if (typeof fullscreen !== 'boolean') throw new TypeError('Fullscreen must be true or false');
   if (!gameCenter || gameCenter.isDestroyed()) return getGameCenterState();
-  gameCenterFullscreen.request(fullscreen);
+  if (fullscreen && widget && !widget.isDestroyed() && widget.isVisible()) {
+    restoreWidgetAfterGameCenter = true;
+    widget.hide();
+  }
+  gameCenterFullscreen = fullscreen;
+  gameCenter.setFullScreen(fullscreen);
+  publishGameCenterState();
   return getGameCenterState();
 }
 
@@ -841,13 +807,7 @@ function openGameCenter(contextURL) {
     webPreferences: webPreferences()
   });
   gameCenter = win;
-  gameCenterFullscreen = new FullscreenTransitions((fullscreen) => {
-    if (fullscreen && widget && !widget.isDestroyed() && widget.isVisible()) {
-      restoreWidgetAfterGameCenter = true;
-      widget.hide();
-    }
-    win.setFullScreen(fullscreen);
-  });
+  gameCenterFullscreen = false;
   win.setMenu(null);
   secureWindow(win);
   win.once('ready-to-show', () => {
@@ -859,7 +819,7 @@ function openGameCenter(contextURL) {
   });
   win.on('enter-full-screen', () => {
     if (gameCenter !== win || win.isDestroyed()) return;
-    gameCenterFullscreen.settled(true);
+    gameCenterFullscreen = true;
     if (widget && !widget.isDestroyed() && widget.isVisible()) {
       restoreWidgetAfterGameCenter = true;
       widget.hide();
@@ -869,23 +829,23 @@ function openGameCenter(contextURL) {
   });
   win.on('leave-full-screen', () => {
     if (gameCenter !== win || win.isDestroyed()) return;
-    gameCenterFullscreen.settled(false);
-    if (!gameCenterFullscreen.target) restoreFloatingWidget();
+    gameCenterFullscreen = false;
+    restoreFloatingWidget();
     publishGameCenterState();
   });
   win.on('closed', () => {
-    if (gameCenter === win) { gameCenter = null; gameCenterFullscreen = null; }
+    if (gameCenter === win) { gameCenter = null; gameCenterFullscreen = false; }
     restoreFloatingWidget();
     publishGameCenterState();
   });
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
-    if (input.key === 'Escape' && (gameCenterFullscreen?.value || gameCenterFullscreen?.target)) {
+    if (input.key === 'Escape' && gameCenterFullscreen) {
       event.preventDefault();
       setGameCenterFullscreen(false);
     } else if (input.key === 'F11' && !input.isAutoRepeat) {
       event.preventDefault();
-      setGameCenterFullscreen(!gameCenterFullscreen.target);
+      setGameCenterFullscreen(!gameCenterFullscreen);
     }
   });
   win.loadURL(destination).catch((error) => {
@@ -937,16 +897,14 @@ function buildMenu() {
     else updateItem = { label: 'Check for updates', click: () => { void updates.checkForUpdates(); } };
   } else if (updateState?.mode === 'portable') {
     updateItem = { label: 'Get automatic updates', click: openSettings };
-  } else if (updateState?.mode === 'manual-mac') {
-    updateItem = { label: 'Download the latest Mac version', click: () => openAllowedExternal(macDownloadURL()) };
   }
   return Menu.buildFromTemplate([
     { label: `Scorebug ${app.getVersion()}`, enabled: false },
     { label: 'Choose game & settings', click: openSettings, accelerator: 'CommandOrControl+Alt+Shift+S' },
     { label: 'Full-screen game view', click: openGameCenter },
     { label: 'Show scorebug', click: showWidget },
-    { label: 'Current team stats', click: () => showDetails({ focus: true }) },
-    { label: 'Compare teams', click: () => showDetails({ focus: true, side: 'comparison' }) },
+    { label: 'Current team stats', click: () => showDetails({ focus: true, input: 'keyboard' }) },
+    { label: 'Compare teams', click: () => showDetails({ focus: true, side: 'comparison', input: 'keyboard' }) },
     { type: 'separator' },
     {
       label: 'Position',
@@ -984,7 +942,7 @@ function buildMenu() {
       label: 'Snap near corners, sides & center',
       type: 'checkbox',
       checked: preferences.snapEnabled,
-      enabled: process.platform === 'win32' || process.platform === 'darwin',
+      enabled: capabilities?.platforms?.nativeDesktop?.includes(process.platform) === true,
       click: (item) => setPreferences({ snapEnabled: item.checked })
     },
     { label: 'Lock position', type: 'checkbox', checked: preferences.locked, click: (item) => setPreferences({ locked: item.checked }) },
@@ -1007,8 +965,7 @@ function updateTray() {
 }
 
 function createTray() {
-  let icon = nativeImage.createFromPath(path.join(__dirname, 'assets', process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png'));
-  if (process.platform === 'darwin') { icon = icon.resize({ width: 18, height: 18 }); icon.setTemplateImage(true); }
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png'));
   tray = new Tray(icon);
   tray.setToolTip('Scorebug — right-click for position, size and settings');
   tray.on('double-click', openSettings);
@@ -1056,7 +1013,7 @@ function installIpc() {
   addHandler('scorebug:settings', openSettings);
   addHandler('scorebug:favorites:update', (state) => {
     if (quitting || !widget || widget.isDestroyed()) return false;
-    const count=Number.isInteger(state?.count)?Math.min(4,Math.max(0,state.count)):null;
+    const count=Number.isInteger(state?.count)?Math.min(capabilities?.features?.multiviewGames||4,Math.max(0,state.count)):null;
     if(count!==null&&count!==dynamicFloatingCount){dynamicFloatingCount=count;placeWidget();}
     if(preferences.autoStartFavoriteGames&&state?.activate&&(!gameCenter||gameCenter.isDestroyed()||!gameCenter.isVisible())&&!widget.isVisible()){
       if(widgetReady)showWidget();else favoriteShowPending=true;
@@ -1068,7 +1025,7 @@ function installIpc() {
   addHandler('scorebug:game-center:fullscreen', setGameCenterFullscreen, { gameCenterOnly: true });
   addHandler('scorebug:game-center:close', () => { setTimeout(() => gameCenter?.close(), 0); }, { gameCenterOnly: true });
   addHandler('scorebug:details:presentation:get', getDetailsPresentation);
-  addHandler('scorebug:details:show', (side) => showDetails({ focus: true, side: side === undefined ? defaultDetailsSide : cleanDetailsSide(side) }));
+  addHandler('scorebug:details:show', (side, input) => showDetails({ focus: true, side: side === undefined ? defaultDetailsSide : cleanDetailsSide(side), input }));
   addHandler('scorebug:details:default-side', (side) => { defaultDetailsSide = cleanDetailsSide(side); }, { widgetOnly: true });
   addHandler('scorebug:details:game-id', setDetailsGameId, { widgetOnly: true });
   addHandler('scorebug:details:context', setDetailsContext, { widgetOnly: true });
@@ -1098,6 +1055,12 @@ function showStartupError(error) {
 
 async function start() {
   const appRoot = app.isPackaged ? path.join(process.resourcesPath, 'scorebug') : path.resolve(__dirname, '..');
+  capabilities = JSON.parse(fs.readFileSync(path.join(appRoot, 'public', 'release-capabilities.json'), 'utf8'));
+  if (app.isPackaged && !capabilities.platforms.nativeDesktop.includes(process.platform)) {
+    dialog.showErrorBox('Scorebug desktop unavailable', 'The native desktop app is available for Windows. Use the Scorebug website in Safari on this device.');
+    app.quit();
+    return;
+  }
   const { SUPPORTED_SCOREBUG_STYLES } = await import(pathToFileURL(path.join(appRoot, 'public', 'scorebug-styles.js')).href);
   ({ normalizePreferencePatch, leagueOfId } = await import(pathToFileURL(path.join(appRoot, 'public', 'preferences-model.js')).href));
   setFavoriteStyleCatalog(SUPPORTED_SCOREBUG_STYLES);
@@ -1112,15 +1075,6 @@ async function start() {
     portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR),
     automatic: preferences.autoUpdates,
     createUpdater: () => require('electron-updater').autoUpdater,
-    checkMacRelease: async () => {
-      const response = await net.fetch('https://api.github.com/repos/aaraven99/scorebug/releases/latest', {
-        signal: AbortSignal.timeout(8000), headers: { Accept: 'application/vnd.github+json' }
-      });
-      if (!response.ok) throw Error('Release feed unavailable');
-      const release = await response.json();
-      if (release.draft || release.prerelease) throw Error('Release is not stable');
-      return String(release.tag_name || '').replace(/^v/, '');
-    },
     onStateChanged: publishUpdateState,
     onAutomaticChanged: (automatic) => {
       preferences.autoUpdates = automatic;
@@ -1147,12 +1101,6 @@ async function start() {
   installIpc();
   createWidget();
   createTray();
-  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Scorebug', submenu: [{ role: 'about' }, { label: 'Settings…', accelerator: 'Command+,', click: openSettings }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
-    { role: 'editMenu' },
-    { label: 'View', submenu: [{ label: 'Show Scorebug', click: showWidget }, { label: 'Full-screen game view', click: openGameCenter }] },
-    { role: 'windowMenu' }
-  ]));
   updates.start();
   detailsHoverTimer = setInterval(monitorHoverDetails, 100);
   screen.on('display-added', handleDisplayChange);
@@ -1178,8 +1126,6 @@ if (!app.requestSingleInstanceLock()) {
     if (quitCleanupDone) return;
     quitCleanupDone = true;
     updates?.stop();
-    macMoveWatcher?.kill();
-    macMoveWatcher = null;
     clearTimeout(moveTimer);
     clearTimeout(boundsGuardTimer);
     clearInterval(detailsHoverTimer);

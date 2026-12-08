@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CUSTOM_SCOREBUGS_KEY, DEFAULT_CUSTOM_SCOREBUG, MAX_CUSTOM_SCOREBUGS,
   normalizeCustomScorebug, normalizeCustomScorebugState, readCustomScorebugState,
-  saveCustomScorebugState, customScorebugTheme,
+  saveCustomScorebugState, customScorebugTheme, createCustomScorebugId, parseCustomScorebugImport,
 } from '../public/custom-scorebugs.js';
 import { renderScorebug } from '../public/scorebug.js';
 import { referenceForLeague } from '../public/sport-fixtures.js';
@@ -49,6 +49,41 @@ test('custom design state saves, reloads, and handles denied storage', () => {
   assert.equal(customScorebugTheme(state).name, 'Midnight Green');
   assert.equal(readCustomScorebugState({ getItem() { throw new Error('blocked'); } }).designs.length, 0);
   assert.equal(saveCustomScorebugState({ setItem() { throw new Error('blocked'); } }, state), false);
+});
+
+test('all twelve custom designs receive unique IDs and survive independent edits, reload, export, and restore', () => {
+  const designs = [];
+  const ids = new Set();
+  for (let index = 0; index < MAX_CUSTOM_SCOREBUGS; index++) {
+    let id = createCustomScorebugId();
+    while (ids.has(id)) id = createCustomScorebugId();
+    ids.add(id);
+    designs.push({ ...DEFAULT_CUSTOM_SCOREBUG, id, name: `Design ${index + 1}` });
+  }
+  assert.equal(ids.size, 12);
+  const edited = designs.map((design, index) => ({ ...design, homeColor: `#${(index + 1).toString(16).padStart(6, '0')}` }));
+  const state = normalizeCustomScorebugState({ activeId: edited.at(-1).id, designs: edited });
+  const storage = storageMock();
+  assert.equal(state.designs.length, MAX_CUSTOM_SCOREBUGS);
+  assert.equal(saveCustomScorebugState(storage, state), true);
+  const restored = readCustomScorebugState(storage);
+  assert.deepEqual(restored, state);
+  for (const design of restored.designs) {
+    const copy = parseCustomScorebugImport({ version: 1, design });
+    assert.deepEqual(copy, design);
+  }
+});
+
+test('custom design imports reject unrelated, malformed, unsupported, and invalid files', () => {
+  const valid = { version: 1, design: { ...DEFAULT_CUSTOM_SCOREBUG, id: 'custom-share123' } };
+  assert.equal(parseCustomScorebugImport(valid).name, DEFAULT_CUSTOM_SCOREBUG.name);
+  for (const invalid of [
+    {}, { version: 2, design: valid.design }, { version: 1, design: null },
+    { version: 1, design: { ...valid.design, extra: true } },
+    { version: 1, design: { ...valid.design, homeColor: 'url(https://example.com)' } },
+    { version: 1, design: { ...valid.design, shape: 'remote' } },
+    { version: 1, design: { ...valid.design, showLogos: 'yes' } },
+  ]) assert.throws(() => parseCustomScorebugImport(invalid));
 });
 
 test('custom design safely restyles Blades and removes team logos on request', () => {

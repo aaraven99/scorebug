@@ -16,3 +16,36 @@ body[data-controls=hidden] .standby-header,body[data-controls=hidden] .standby-t
 
 .standby-shell:has(#standby-add-status:not([hidden])){grid-template-rows:auto auto minmax(0,1fr) auto}
 #standby-add-status{margin:0 18px 8px}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --standby-bg: #f4f6f3;
+  --standby-panel: #fff;
+  --standby-border: #d8ded8;
+  --standby-text: #202722;
+  --standby-muted: #626d65;
+  --standby-accent: #245e46;
+}
+
+:root[data-theme="light"] button,
+:root[data-theme="light"] select,
+:root[data-theme="light"] input {
+  background: var(--standby-panel);
+  color: var(--standby-text);
+  border-color: var(--standby-border);
+}
+
+:root[data-theme="light"] button:hover { background: #eef2ee; }
+:root[data-theme="light"] button[aria-pressed="true"] { background: #e9f0ea; color: #244e35; }
+:root[data-theme="light"] .slot-details { color: var(--standby-text); }
+:root[data-theme="light"] .slot-play { color: var(--standby-muted); }
+:root[data-theme="light"] .standby-help,
+:root[data-theme="light"] .slot-dialog {
+  background: var(--standby-panel);
+  color: var(--standby-text);
+  border-color: var(--standby-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { transform: none; transition-property: opacity; }
+}

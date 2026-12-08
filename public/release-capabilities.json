@@ -1,0 +1,14 @@
+{
+  "leagues": ["nfl", "nba", "cfb"],
+  "scorebugStyles": ["nfl-blades"],
+  "platforms": {
+    "nativeDesktop": ["win32"],
+    "web": ["chromium", "webkit", "safari", "ios", "ipados"]
+  },
+  "features": {
+    "multiviewGames": 4,
+    "customDesigns": 12,
+    "fantasy": ["nfl"],
+    "automaticUpdates": ["win32"]
+  }
+}

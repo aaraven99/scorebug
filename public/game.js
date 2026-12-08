@@ -15,10 +15,13 @@ import { observeSearchableSelects, syncSearchableSelects } from './searchable-se
 import { multiviewURL } from './standby-model.js';
 import { leagueLogoPath } from './league-assets.js';
 import { readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
+import { createAppearanceController } from './appearance.js';
 
 const $ = (id) => document.getElementById(id);
 const bridge = window.scorebugDesktop;
 let preferences = await initializePreferences();
+const appearance = createAppearanceController(document);
+appearance.set(preferences.appearanceMode || (preferences.darkMode ? 'dark' : 'light'));
 let snapshot = { data: null, error: null, loading: true };
 let summaryState = { data: null, error: null, loading: false };
 let currentGame = null, currentContext = null, noticeTimer, healthTimer;
@@ -146,7 +149,7 @@ function update() {
   summaries.setGame(currentGame?.detailsGameId === null ? null : currentGame?.detailsGameId || currentGame?.id || null,preferences.leagueId,preferences.date);
 }
 const poller = new ScoreboardPoller({ leagueId:preferences.leagueId, date: preferences.date, onUpdate: (next) => { snapshot = next; update(); } });
-onPreferences((next) => { const old = preferences; preferences = next; if (old.date !== next.date || old.leagueId !== next.leagueId) poller.setContext({date:next.date,leagueId:next.leagueId}); update(); });
+onPreferences((next) => { const old = preferences; preferences = next; appearance.set(next.appearanceMode || (next.darkMode ? 'dark' : 'light')); if (old.date !== next.date || old.leagueId !== next.leagueId) poller.setContext({date:next.date,leagueId:next.leagueId}); update(); });
 listenCustomScorebugState(next=>{customTheme=customScorebugTheme(next);render();});
 function choose(patch) {
   return updatePreferences(patch,{updateURL:true});

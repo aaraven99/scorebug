@@ -1,58 +1,49 @@
-# Scorebug working instructions
+# Scorebug project instructions
 
-## Preserve the product
+## Product scope
 
-Keep the UI simple and readable. Keep league-scoped game and team identities,
-saved team and style favorites, explicit cross-sport style selections, independent
-Standby cards, and native window positioning intact. Never turn missing provider
-data into made-up scores, clocks, possessions, flags, or player statistics.
+- Active leagues are NFL, NBA, and college football. Blades is the only built-in
+  scorebug. Historical catalogs may remain for renderer regression coverage.
+- Preserve the user's saved teams, custom designs, fantasy lineup, game choices,
+  and window preferences. Never invent provider scores, clocks, possession, or
+  statistics.
+- Supported native desktop is Windows. Desktop browsers and mobile browsers
+  remain supported, including Safari and WebKit. Do not restore native macOS
+  packaging or platform-specific app behavior.
+- Preserve multiple-game floating views, Multiview, Game Center, red-zone edge
+  behavior, custom Blades designs, and NFL fantasy alerts.
 
-## Required verification for every change
+## Verification
 
-Aarav requires deep regression testing on every edit, including small visual
-changes. This is a continuing project requirement, not an optional release task.
+The project asks for full regression checks on every change. Inspect the scripts
+in `package.json` and follow `docs/QA.md`. Run applicable unit/data tests, desktop
+tests, production build, Chromium QA, and WebKit phone flows. Do not remove,
+skip, weaken, or hide valid checks to get a passing result. If the environment
+cannot run a browser or native gate, report the precise limitation.
 
-1. Run the unit/data tests, desktop tests, production build, and complete browser
-   QA suite. Run the WebKit phone workflow suite too. See `docs/QA.md` for commands.
-2. Exercise every supported league with every selectable scorebug design in both
-   orientations, at least three times. With 30 leagues and 83 designs that is at
-   least 14,940 actual browser render cases. Derive the matrix from the catalogs
-   so new sports and styles are automatically included. Report cases separately
-   from assertion counts.
-3. Repeat real user workflows: every selection control, team and style favorites,
-   global search, demos and animation exit, hover statistics, normal/side pop-outs,
-   Game Center, Standby with one to four games, portrait/landscape changes,
-   persisted preferences, interrupted feeds, retries, and hide/resume lifecycle.
-   Test every team in the recorded directory corpus. Use deterministic source
-   fixtures for large repeated runs and bounded first-party probes for live data.
-4. Inspect representative screenshots across styles, sports and screen sizes.
-   Include long names, high scores, long racing lists, and empty/delayed states.
-   A DOM check is not a claim that every screenshot has been manually reviewed.
-5. Fix failures at their cause, add a regression check, and rerun the full required
-   gates after the final changes. Do not remove checks, reduce the matrix, hide
-   console errors, increase tolerances indiscriminately, or silently skip browser
-   engines to make a failing run pass.
-6. Windows, Apple Silicon and Intel Mac native smoke checks remain required before
-   a desktop release. Browser emulation cannot prove OS window behavior or real
-   iPhone hardware behavior. Preserve packaged Mac checks and update verification.
-7. Save machine-readable results and screenshots as CI artifacts. In the handoff,
-   state what passed, what was visually inspected, the tested commit/deployment,
-   and any provider or platform limitation. Never claim every live source works
-   when it is unavailable, stale, out of season, or needs credentials.
+Use the historical renderer matrix where applicable, but distinguish its
+synthetic combinations and layout trials from active product choices. Exercise
+real workflows for the changed surface, inspect representative screenshots,
+and report what was visually inspected. Keep test output and screenshot evidence
+under `test-results/qa/`.
 
-The release workflow must depend on browser QA and native checks. If the local
-environment cannot run a required gate, run it in CI and wait for its result.
-Do not label the release verified while any required gate is pending or failing.
+Native Windows smoke tests must run on Windows to substantiate OS behavior.
+Browser emulation cannot prove native window behavior or physical-device mobile
+behavior. Preserve Safari/WebKit browser compatibility checks.
 
-## Collaboration and releases
+## Engineering and release boundaries
 
-Work on an isolated branch, preserve unrelated user edits, and coordinate shared
-file ownership. Keep package versions and lockfiles consistent. Publish only the
-commit whose checks passed. Never move an existing release tag or relabel an old
-binary as a new build. Use plain language in the README and release notes.
+- Keep web and desktop package versions and lockfiles consistent when preparing
+  a release. Preserve Windows packaging, updater integrity, release checksums,
+  version validation, and native smoke checks.
+- Main branch CI verifies browser and Windows builds. Public release publication
+  is a separate manual workflow dispatch with its publish input enabled.
+- Do not merge changes into `main`, publish a public release, or deploy to
+  production without the user's explicit approval. Feature-branch work and local
+  verification can continue autonomously.
+- Preserve unrelated user files and changes. Keep historical release records
+  intact; update current product claims and links to match the active release.
 
-
-For changes made for Aarav, bump the matching desktop and web package versions
-and lockfiles before pushing to main. Update the release notes for the new
-version. Main runs the release workflow automatically. Monitor the run through
-publication and verify the published updater manifest and download links.
+Use plain, concise product copy. Keep the surrounding interface quiet and the
+scorebug artwork distinct. Treat live data as untrusted and validate values at
+the API and renderer boundaries.

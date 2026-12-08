@@ -1,5 +1,6 @@
 import { scorebugDimensions } from './scorebug-layout.js';
 import { getLeague } from './sports.js';
+import { MAX_MULTIVIEW_GAMES } from './release-capabilities.js';
 
 /** Side-snapped and vertical widgets keep multiple games in two columns. */
 export function effectiveFloatingLayout(preferences = {}) {
@@ -14,7 +15,7 @@ export function widgetPopupSize(preferences = {}) {
   const factor = Number.isFinite(scale) ? Math.max(.65, Math.min(1.8, scale)) : 1;
   const league = getLeague(preferences.leagueId || 'nfl');
   const dimensions = scorebugDimensions({ leagueId: league?.id, sport: league?.sport, kind: league?.kind }, preferences);
-  const count=Array.isArray(preferences.floatingGames)?Math.min(4,preferences.floatingGames.length):0;
+  const count=Array.isArray(preferences.floatingGames)?Math.min(MAX_MULTIVIEW_GAMES,preferences.floatingGames.length):0;
   if(count>1){
     const layout=effectiveFloatingLayout(preferences),columns=side?2:layout==='stacked'?1:2,rows=Math.ceil(count/columns),gap=8;
     const cardDimensions=scorebugDimensions({ leagueId: league?.id, sport: league?.sport, kind: league?.kind },{...preferences,orientation:side?'vertical':'horizontal'});

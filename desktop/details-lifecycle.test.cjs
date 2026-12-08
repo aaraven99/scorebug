@@ -40,6 +40,15 @@ test('the native panel stays alive through opening and the complete exit animati
   assert.deepEqual(destroyed, [panel]);
 });
 
+test('keyboard opens synchronously without scheduling an entrance animation', () => {
+  const { lifecycle, tasks, events } = fixture();
+  const panel = {};
+  lifecycle.open(panel, { instant: true });
+  assert.equal(lifecycle.phaseFor(panel), 'open');
+  assert.deepEqual(tasks, []);
+  assert.deepEqual(events, [{ owner: panel, phase: 'open' }]);
+});
+
 test('fast rehover reverses the same window and an already queued close cannot destroy it', () => {
   const { lifecycle, tasks, destroyed } = fixture();
   const panel = {};
