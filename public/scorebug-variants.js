@@ -111,7 +111,7 @@ function nbaTimeoutGrid(team,x,y,side,paint,options) {
   const remaining=num(team.timeouts),max=num(team.maxTimeouts)??7;
   if(remaining!==null&&(remaining<0||remaining>max||max>8))return '';
   const label=remaining===null?'Timeouts unavailable':`${remaining} of ${max} reported timeouts remaining`;
-  return `<g class="variant-timeouts variant-timeouts--nba-grid" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title>${Array.from({length:8},(_,i)=>{const column=Math.floor(i/4),row=i%4,dx=side==='away'?column*8:-column*8;return `<rect x="${x+dx}" y="${y+row*11}" width="5" height="8" rx="1" fill="${paint.ink}" opacity="${remaining!==null&&i<remaining?1:.22}"/>`;}).join('')}</g>`;
+  return `<g class="variant-timeouts" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title>${Array.from({length:8},(_,i)=>{const column=Math.floor(i/4),row=i%4,dx=side==='away'?column*8:-column*8;return `<rect x="${x+dx}" y="${y+row*11}" width="5" height="8" rx="1" fill="${paint.ink}" opacity="${remaining!==null&&i<remaining?1:.22}"/>`;}).join('')}</g>`;
 }
 function teamGroup(team,side,box,ctx,{scoreSize=43,name=true,logoWidth=56,logoOnly=false,scoreCard=false,reverse=false,shape='rect',strip=false}={}) {
   const {x,y,w,h}=box,{style,helpers,options,game}=ctx,paint=paletteFor(style,team,side,helpers);
