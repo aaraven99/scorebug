@@ -690,19 +690,50 @@ if (!desktop) $('mode-label').textContent = 'Browser window';
 observeSearchableSelects();
 $('taskbar-score-option').hidden=!(desktop&&navigator.platform.startsWith('Win'));
 
-function renderDesktopUpdateNotice(state){
-  const notice=$('desktop-update-notice'),action=$('desktop-update-restart');
-  const available=desktop&&navigator.platform.startsWith('Win')&&state?.mode==='installed'&&['downloading','ready'].includes(state.status);
-  notice.hidden=!available;
-  if(!available)return;
-  const version=state.availableVersion?` ${state.availableVersion}`:'';
-  $('desktop-update-notice-text').textContent=state.status==='ready'?`Scorebug${version} is ready to install. Restart when you’re ready.`:`Scorebug${version} update is downloading. You can keep watching.`;
-  action.hidden=state.status!=='ready';
+const updateToast=$('desktop-update-toast');
+const updateToastRestart=$('desktop-update-toast-restart');
+const updateToastDownload=$('desktop-update-toast-download');
+const updateToastLater=$('desktop-update-toast-later');
+let promptedUpdateVersion=null, updateToastExitTimer=null;
+function hideUpdateToast(){
+  if(updateToast.hidden)return;
+  clearTimeout(updateToastExitTimer);
+  updateToast.classList.remove('is-open');
+  updateToast.classList.add('is-closing');
+  updateToastExitTimer=setTimeout(()=>{updateToast.hidden=true;updateToast.classList.remove('is-closing');},180);
 }
-$('desktop-update-restart').addEventListener('click',()=>$('update-restart').click());
-let disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);
+function showUpdateToast(value){
+  const version=typeof value?.availableVersion==='string'&&/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(value.availableVersion)?value.availableVersion:null;
+  if(!desktop||!version||!['installed','manual-mac'].includes(value.mode)||promptedUpdateVersion===version)return;
+  promptedUpdateVersion=version;
+  clearTimeout(updateToastExitTimer);
+  const mac=value.mode==='manual-mac';
+  $('desktop-update-toast-title').textContent=`Scorebug ${version} is ready`;
+  $('desktop-update-toast-message').textContent=mac
+    ?'Download the update and replace Scorebug in Applications. Your saved preferences carry over.'
+    :'Restart Scorebug now, or finish watching and install when you quit. Your saved preferences carry over.';
+  updateToastRestart.hidden=mac;
+  updateToastDownload.hidden=!mac;
+  if(mac){
+    const trustedDownload=/^https:\/\/github\.com\/aaraven99\/scorebug\/releases\/latest\/download\/Scorebug-Mac-(?:Apple-Silicon|Intel)\.dmg$/.test(value.downloadURL||'');
+    updateToastDownload.href=trustedDownload?value.downloadURL:'https://github.com/aaraven99/scorebug/releases/latest';
+  }
+  updateToast.hidden=false;
+  updateToast.classList.remove('is-closing','is-open');
+  requestAnimationFrame(()=>{if(!updateToast.hidden)updateToast.classList.add('is-open');});
+}
+let unsubscribeUpdatePrompt=()=>{};
+function mountUpdatePrompt(){
+  unsubscribeUpdatePrompt();
+  unsubscribeUpdatePrompt=window.scorebugDesktop?.onUpdatePrompt?.(showUpdateToast)||(()=>{});
+}
+updateToastRestart.addEventListener('click',()=>{hideUpdateToast();$('update-restart').click();});
+updateToastLater.addEventListener('click',hideUpdateToast);
+updateToastDownload.addEventListener('click',hideUpdateToast);
+mountUpdatePrompt();
+let disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop);
 $('other-games').open=Boolean(preferences.date);
 renderDesigner();renderPreferences();renderLiveGames();renderDirectory();loadDirectory();activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();
 let healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);
-window.addEventListener('pagehide',()=>{poller.stop();datedPoller.stop();favoritesFeed.stop();allLeagueLiveFeed.stop();activity.stop();fantasy.stop();directoryController?.abort();clearInterval(healthTimer);disposeUpdates();});
-window.addEventListener('pageshow',event=>{if(event.persisted){disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop,renderDesktopUpdateNotice);activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();if(otherLiveExpanded)allLeagueLiveFeed.start(preferences.leagueId);if(favoriteGlobalStarted||$('favorite-editor').open)startFavoriteSearch();else loadDirectory();clearInterval(healthTimer);healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);}});
+window.addEventListener('pagehide',()=>{poller.stop();datedPoller.stop();favoritesFeed.stop();allLeagueLiveFeed.stop();activity.stop();fantasy.stop();directoryController?.abort();clearInterval(healthTimer);disposeUpdates();unsubscribeUpdatePrompt();clearTimeout(updateToastExitTimer);});
+window.addEventListener('pageshow',event=>{if(event.persisted){disposeUpdates=mountDesktopUpdates($('desktop-updates'),window.scorebugDesktop);mountUpdatePrompt();activity.start();fantasy.start();favoritesFeed.start();poller.start();if(preferences.date)datedPoller.start();if(otherLiveExpanded)allLeagueLiveFeed.start(preferences.leagueId);if(favoriteGlobalStarted||$('favorite-editor').open)startFavoriteSearch();else loadDirectory();clearInterval(healthTimer);healthTimer=setInterval(()=>{renderHealth();renderFavorites();},1000);}});

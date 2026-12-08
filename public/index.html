@@ -15,6 +15,18 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <div id="desktop-update-toast" class="desktop-update-toast" role="status" aria-live="polite" aria-atomic="true" aria-describedby="desktop-update-toast-message" hidden>
+    <span class="desktop-update-toast-mark" aria-hidden="true">↑</span>
+    <div class="desktop-update-toast-content">
+      <p id="desktop-update-toast-title" class="desktop-update-toast-title">Scorebug update ready</p>
+      <p id="desktop-update-toast-message" class="desktop-update-toast-message"></p>
+      <div class="desktop-update-toast-actions">
+        <button id="desktop-update-toast-restart" type="button" class="primary-button">Restart to update</button>
+        <a id="desktop-update-toast-download" class="primary-button" hidden target="_blank" rel="noopener noreferrer">Download update</a>
+        <button id="desktop-update-toast-later" type="button" class="secondary-button">Later</button>
+      </div>
+    </div>
+  </div>
   <div class="app-shell">
     <header class="site-header">
       <a class="brand" href="/" aria-label="Scorebug home"><img src="/favicon.svg" width="34" height="34" alt=""><span>Scorebug</span></a>
@@ -24,8 +36,6 @@
         <a href="https://github.com/aaraven99/scorebug" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </header>
-    <div id="desktop-update-notice" class="desktop-update-notice" role="status" aria-live="polite" hidden><span class="desktop-update-notice-mark" aria-hidden="true">↑</span><span id="desktop-update-notice-text"></span><button id="desktop-update-restart" type="button" class="primary-button" hidden>Restart to update</button></div>
-
     <nav class="app-tabs" role="tablist" aria-label="Scorebug sections">
       <button id="tab-watch" type="button" role="tab" aria-selected="true" aria-controls="view-watch" tabindex="0" data-app-view="watch">Watch</button>
       <button id="tab-styles" type="button" role="tab" aria-selected="false" aria-controls="view-styles" tabindex="-1" data-app-view="styles">Styles</button>

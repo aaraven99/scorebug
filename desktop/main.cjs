@@ -165,18 +165,19 @@ function publishUpdateState(value) {
   updateTray();
   if (value.status !== 'ready' || !value.availableVersion || promptedUpdateVersion === value.availableVersion || quitting) return;
   promptedUpdateVersion = value.availableVersion;
-  const mac = value.mode === 'manual-mac';
-  dialog.showMessageBox({
-    type: 'info', title: 'Scorebug update',
-    message: `Scorebug ${value.availableVersion} is ready. Do you want to update?`,
-    detail: mac ? 'Download the update and replace Scorebug in Applications. Your saved preferences carry over.'
-      : 'Restart Scorebug now, or finish watching and install on quit. Your saved preferences carry over.',
-    buttons: [mac ? 'Download update' : 'Restart to update', 'Later'], cancelId: 1, defaultId: 1,
-  }).then(({ response }) => {
-    if (response !== 0 || quitting) return;
-    if (mac) openAllowedExternal(value.downloadURL);
-    else updates?.restartToUpdate();
-  }).catch(() => {});
+  openSettings();
+  const target = settings;
+  if (!target || target.isDestroyed()) return;
+  const sendPrompt = () => {
+    if (target.isDestroyed() || settings !== target) return;
+    target.webContents.send('scorebug:updates:prompt', {
+      mode: value.mode,
+      availableVersion: value.availableVersion,
+      downloadURL: value.downloadURL || null
+    });
+  };
+  if (target.webContents.isLoadingMainFrame()) target.webContents.once('did-finish-load', sendPrompt);
+  else sendPrompt();
 }
 
 function currentSize(workArea) {

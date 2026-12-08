@@ -17,6 +17,12 @@ contextBridge.exposeInMainWorld('scorebugDesktop', {
     ipcRenderer.on('scorebug:updates:changed', listener);
     return () => ipcRenderer.removeListener('scorebug:updates:changed', listener);
   },
+  onUpdatePrompt: (callback) => {
+    if (typeof callback !== 'function') throw new TypeError('A callback is required');
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('scorebug:updates:prompt', listener);
+    return () => ipcRenderer.removeListener('scorebug:updates:prompt', listener);
+  },
   getState: () => ipcRenderer.invoke('scorebug:state'),
   openSettings: () => ipcRenderer.invoke('scorebug:settings'),
   openGameCenter: () => ipcRenderer.invoke('scorebug:game-center:open'),
