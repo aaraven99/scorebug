@@ -22,12 +22,14 @@ const DEFAULTS = Object.freeze({
   favorites: [],
   fantasyLineup: [],
   floatingGames: [],
+  floatingLayout: 'side-by-side',
   favoriteStyleIds: [],
   darkMode: false,
   themeMode: 'possession',
   themeColor: '#245e46',
   redZoneAccent: true,
   autoFavoriteTeams: true,
+  autoStartFavoriteGames: false,
   showTaskbarScore: false,
   team: null,
   date: null,
@@ -80,6 +82,10 @@ let moveReleasePending = false;
 let macManualMove = false;
 let quitting = false;
 let quitCleanupDone = false;
+let dynamicFloatingCount = 0;
+const launchedInBackground = process.argv.includes('--scorebug-background');
+let widgetReady = false;
+let favoriteShowPending = false;
 let updates = null;
 let smokeExitCode = 0;
 let scorebugDimensions, getLeague, normalizePreferencePatch, leagueOfId;
@@ -95,8 +101,8 @@ if (SMOKE_TEST) {
 if (process.platform === 'win32') app.setAppUserModelId('dev.aarav.scorebug');
 
 function publicPreferences() {
-  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, floatingGames, favoriteStyleIds, darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
-  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), floatingGames: floatingGames.map(item=>({...item})), favoriteStyleIds: [...favoriteStyleIds], darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
+  const { gameId, leagueId, styleId, styleAuto, racingRows, favorites, fantasyLineup, floatingGames, floatingLayout, favoriteStyleIds, darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, autoStartFavoriteGames, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates } = preferences;
+  return { gameId, leagueId, styleId, styleAuto, racingRows, favorites: favorites.map((item) => ({ ...item })), fantasyLineup: fantasyLineup.map(player => ({ ...player })), floatingGames: floatingGames.map(item=>({...item})), floatingLayout, favoriteStyleIds: [...favoriteStyleIds], darkMode, themeMode, themeColor, redZoneAccent, autoFavoriteTeams, autoStartFavoriteGames, showTaskbarScore, team, date, scale, anchor, snapEnabled, locked, orientation, contentAlignment, autoUpdates };
 }
 
 function orientationForAnchor(anchor) {
@@ -106,7 +112,7 @@ function orientationForAnchor(anchor) {
 function supportedNativePreferences(clean) {
   const normalized = normalizePreferencePatch?.(clean);
   if (!normalized) return clean;
-  for (const key of ['leagueId', 'styleId', 'gameId', 'floatingGames']) {
+  for (const key of ['leagueId', 'styleId', 'gameId', 'floatingGames', 'floatingLayout']) {
     if (Object.hasOwn(normalized, key)) clean[key] = normalized[key];
   }
   if (clean.favorites) clean.favorites = clean.favorites.filter(item => getLeague(item.leagueId));
@@ -176,7 +182,20 @@ function publishUpdateState(value) {
 function currentSize(workArea) {
   const league = getLeague?.(preferences.leagueId);
   const dimensions = scorebugDimensions?.({ leagueId: preferences.leagueId, sport: league?.sport, kind: league?.kind }, preferences);
-  return widgetSize(preferences.scale, preferences.orientation, workArea, dimensions, preferences.floatingGames.length||1);
+  const boardCount=Math.max(preferences.floatingGames.length,dynamicFloatingCount);
+  return widgetSize(preferences.scale, preferences.orientation, workArea, dimensions, boardCount||1, preferences.floatingLayout);
+}
+
+function syncBackgroundLaunch() {
+  if (!app.isPackaged || !['win32','darwin'].includes(process.platform)) return;
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: Boolean(preferences.autoStartFavoriteGames),
+      args: preferences.autoStartFavoriteGames ? ['--scorebug-background'] : []
+    });
+  } catch (error) {
+    console.warn('Scorebug could not update its background launch setting:', error?.message || error);
+  }
 }
 
 function preferredDisplay() {
@@ -208,10 +227,11 @@ function placeWidget(forceDisplay) {
 function setPreferences(patch) {
   const clean = supportedNativePreferences(cleanPatch(patch));
   if (Object.hasOwn(patch, 'fantasyLineup')) clean.fantasyLineup = normalizePreferencePatch(patch).fantasyLineup;
-  const needsPosition = ['scale', 'anchor', 'racingRows', 'leagueId', 'styleId', 'floatingGames'].some(key => Object.hasOwn(clean, key));
+  const needsPosition = ['scale', 'anchor', 'racingRows', 'leagueId', 'styleId', 'floatingGames', 'floatingLayout'].some(key => Object.hasOwn(clean, key));
   const leagueChanged = clean.leagueId !== undefined && clean.leagueId !== preferences.leagueId;
   const styleChanged = clean.styleId !== undefined && clean.styleId !== preferences.styleId;
   preferences = { ...preferences, ...clean };
+  if (Object.hasOwn(clean, 'autoStartFavoriteGames')) syncBackgroundLaunch();
   if (widget && process.platform === 'win32' && Object.hasOwn(clean, 'showTaskbarScore')) widget.setSkipTaskbar(!preferences.showTaskbarScore);
   if (leagueChanged) {
     if (!Object.hasOwn(clean, 'gameId')) preferences.gameId = null;
@@ -665,7 +685,18 @@ function createWidget() {
   if (process.platform === 'darwin') widget.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   widget.setMenu(null);
   secureWindow(widget);
-  widget.once('ready-to-show', showWidget);
+  widget.once('ready-to-show', () => {
+    widgetReady = true;
+    if (favoriteShowPending && preferences.autoStartFavoriteGames) { favoriteShowPending = false; showWidget(); }
+    else if (launchedInBackground && preferences.autoStartFavoriteGames) widget.hide();
+    else showWidget();
+  });
+  widget.on('close', (event) => {
+    if (quitting || !preferences.autoStartFavoriteGames) return;
+    event.preventDefault();
+    closeDetails({ immediate: true });
+    widget.hide();
+  });
   widget.on('closed', () => { widget = null; if (!quitting) app.quit(); });
   widget.on('hide', () => closeDetails({ immediate: true }));
   widget.on('minimize', () => closeDetails({ immediate: true }));
@@ -1022,6 +1053,15 @@ function installIpc() {
     platform: process.platform
   }));
   addHandler('scorebug:settings', openSettings);
+  addHandler('scorebug:favorites:update', (state) => {
+    if (quitting || !widget || widget.isDestroyed()) return false;
+    const count=Number.isInteger(state?.count)?Math.min(4,Math.max(0,state.count)):null;
+    if(count!==null&&count!==dynamicFloatingCount){dynamicFloatingCount=count;placeWidget();}
+    if(preferences.autoStartFavoriteGames&&state?.activate&&(!gameCenter||gameCenter.isDestroyed()||!gameCenter.isVisible())&&!widget.isVisible()){
+      if(widgetReady)showWidget();else favoriteShowPending=true;
+    }
+    return true;
+  }, { widgetOnly: true });
   addHandler('scorebug:game-center:open', openGameCenter);
   addHandler('scorebug:game-center:get', getGameCenterState);
   addHandler('scorebug:game-center:fullscreen', setGameCenterFullscreen, { gameCenterOnly: true });
@@ -1036,7 +1076,12 @@ function installIpc() {
     if (detailsExplicit && details?.isFocused() && widget && !widget.isDestroyed()) widget.focus();
     closeDetails({ dismissed: true });
   }, 0); });
-  addHandler('scorebug:quit', () => { setTimeout(() => app.quit(), 0); });
+  addHandler('scorebug:quit', () => { setTimeout(() => {
+    if (preferences.autoStartFavoriteGames && !quitting && widget && !widget.isDestroyed()) {
+      closeDetails({ immediate: true });
+      widget.hide();
+    } else app.quit();
+  }, 0); });
 }
 
 function showStartupError(error) {
@@ -1057,6 +1102,7 @@ async function start() {
   setFavoriteStyleCatalog(SUPPORTED_SCOREBUG_STYLES);
   ({ getSupportedLeague: getLeague } = await import(pathToFileURL(path.join(appRoot, 'public', 'sports.js')).href));
   readPreferences();
+  syncBackgroundLaunch();
   updates = new UpdateController({
     currentVersion: app.getVersion(),
     isPackaged: app.isPackaged && !SMOKE_TEST,

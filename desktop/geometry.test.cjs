@@ -56,8 +56,8 @@ test('floating boards size for up to four games in horizontal and side snaps', (
   assert.equal(horizontalTwo.width, 720);
   assert.equal(horizontalFour.width, 720);
   assert.ok(horizontalFour.height > horizontalTwo.height, 'Two rows reserve room for four side-by-side cards');
-  assert.equal(verticalFour.width, 160);
-  assert.ok(verticalFour.height > widgetSize(1, 'vertical', null, null, 2).height, 'Side snaps stack all four cards vertically');
+  assert.equal(verticalFour.width, 344);
+  assert.ok(verticalFour.height > widgetSize(1, 'vertical', null, null, 2).height, 'Side snaps keep games in two columns and add a second row for four cards');
   const area = { x: -1920, y: 60, width: 1920, height: 1000 };
   for (const orientation of ['horizontal', 'vertical']) for (const count of [2, 3, 4]) {
     const size = widgetSize(1.8, orientation, area, null, count);

@@ -77,7 +77,7 @@ function contentAlignmentForAnchor(anchor, previous = 'bottom') {
   return typeof anchor === 'string' && anchor.startsWith('top-') ? 'top' : 'bottom';
 }
 
-function widgetSize(scale = 1, orientation = 'horizontal', workArea = null, dimensions = null, boardCount = 1) {
+function widgetSize(scale = 1, orientation = 'horizontal', workArea = null, dimensions = null, boardCount = 1, floatingLayout = 'side-by-side') {
   const vertical = orientation === 'vertical';
   let width = Math.round((vertical ? 160 : 520) * scale);
   // Controls and the transparent margins use CSS pixels, so they must not shrink
@@ -87,15 +87,17 @@ function widgetSize(scale = 1, orientation = 'horizontal', workArea = null, dime
     && Number.isFinite(dimensions.statusHeight) && dimensions.statusHeight >= 0;
   const count = Number.isInteger(boardCount) ? Math.max(1, Math.min(4, boardCount)) : 1;
   if (count > 1) {
-    const columns = vertical ? 1 : 2, rows = vertical ? count : Math.ceil(count / 2);
-    width = Math.round((vertical ? 160 : 720) * scale);
-    const ratio = 162 / 600 * rows / columns;
-    const gaps = (rows - 1) * 4;
+    const columns = vertical || floatingLayout !== 'stacked' ? 2 : 1, rows = Math.ceil(count / columns);
+    width = vertical ? Math.round(344 * scale) : Math.round((columns === 1 ? 520 : 720) * scale);
+    const ratio = custom ? (dimensions.height + dimensions.statusHeight) / dimensions.width : vertical ? 309 / 160 : 162 / 600;
+    const gaps = (rows - 1) * 4, columnGaps = (columns - 1) * 8;
     if (workArea) {
-      const heightLimitedWidth = Math.max(17, Math.floor(16 + (workArea.height - 39 - gaps) / ratio));
+      const maxCardWidth = Math.max(1, Math.floor((workArea.height - 39 - gaps) / (ratio * rows)));
+      const heightLimitedWidth = Math.floor(16 + columns * maxCardWidth + columnGaps);
       width = Math.max(1, Math.min(width, Math.floor(workArea.width), heightLimitedWidth));
     }
-    return { width, height: Math.ceil(Math.max(1, width - 16) * ratio + gaps) + 39 };
+    const cardWidth = Math.max(1, (width - 16 - columnGaps) / columns);
+    return { width, height: Math.ceil(cardWidth * ratio * rows + gaps) + 39 };
   }
   const ratio = custom ? (dimensions.height + dimensions.statusHeight) / dimensions.width : vertical ? 309 / 160 : 162 / 600;
   if (workArea) {

@@ -46,9 +46,6 @@ export function applyScorebugThemeFrame(target, game, preferences = {}, options 
   if (!target) return;
   applyGameTheme(target, game, preferences, options);
   target.classList.add('scorebug-theme-frame');
-  const redZone = sportFor(game) === 'football'
-    && preferences.redZoneAccent !== false
-    && !options.stale
-    && Boolean(options.redZone);
-  target.dataset.redZone = String(redZone);
+  // Red-zone styling belongs to the Game Center viewport edge, never to a scorebug.
+  target.dataset.redZone = 'false';
 }

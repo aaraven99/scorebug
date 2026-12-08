@@ -11,7 +11,6 @@ import { observeSearchableSelects } from './searchable-select.js';
 import { readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
 import { normalizePreferencePatch } from './preferences-model.js';
 import { applyScorebugThemeFrame } from './game-theme.js';
-import { isRedZone } from './field.js';
 
 const $ = id => document.getElementById(id);
 observeSearchableSelects();
@@ -118,7 +117,7 @@ function renderCard(slot) {
   root.querySelector('h2').title = game ? gameName(game) : '';
   root.querySelector('.slot-configure').setAttribute('aria-label', `Change game ${state.slots.indexOf(slot) + 1} · ${league.name}`);
   const board = root.querySelector('.standby-scorebug');
-  applyScorebugThemeFrame(board,game,themePreferences,{stale:delayed,redZone:isRedZone(game)});
+  applyScorebugThemeFrame(board,game,themePreferences,{stale:delayed});
   if (game) {
     const portrait = matchMedia('(orientation: portrait)').matches;
     const orientation = sportFor(game) === 'racing' && portrait && state.slots.length <= 2 ? 'vertical' : 'horizontal';

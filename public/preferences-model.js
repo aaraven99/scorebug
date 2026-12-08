@@ -77,6 +77,9 @@ export function normalizeFloatingGames(value) {
   }
   return result;
 }
+export function normalizeFloatingLayout(value) {
+  return value === 'stacked' ? 'stacked' : 'side-by-side';
+}
 export function normalizePreferencePatch(patch = {}) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return {};
   const result = {};
@@ -87,6 +90,7 @@ export function normalizePreferencePatch(patch = {}) {
   if (Object.hasOwn(patch, 'favoriteStyleIds')) result.favoriteStyleIds = normalizeFavoriteStyleIds(patch.favoriteStyleIds);
   if (Object.hasOwn(patch, 'favoriteLeagueIds')) result.favoriteLeagueIds = normalizeFavoriteLeagueIds(patch.favoriteLeagueIds);
   if (Object.hasOwn(patch, 'floatingGames')) result.floatingGames = normalizeFloatingGames(patch.floatingGames);
+  if (Object.hasOwn(patch, 'floatingLayout')) result.floatingLayout = normalizeFloatingLayout(patch.floatingLayout);
   if (Object.hasOwn(patch, 'gameId')) result.gameId = supportedGameId(patch.gameId) && getSupportedLeague(leagueOfId(patch.gameId)) && (!result.leagueId || patch.leagueId === leagueOfId(patch.gameId)) ? patch.gameId : null;
   if (Object.hasOwn(patch, 'date')) result.date = validDate(patch.date) ? patch.date : null;
   if (Object.hasOwn(patch, 'team')) result.team = typeof patch.team === 'string' && /^[A-Z]{2,4}$/.test(patch.team) ? patch.team : null;
@@ -97,7 +101,7 @@ export function normalizePreferencePatch(patch = {}) {
   if (['horizontal', 'vertical'].includes(patch.orientation)) result.orientation = patch.orientation;
   if (Object.hasOwn(patch,'anchor') && patch.anchor === null) result.anchor = null;
   if (/^(?:top|bottom)-(?:left|center|right)$|^middle-(?:left|right)$|^center$/.test(patch.anchor || '')) result.anchor = patch.anchor;
-  for (const key of ['snapEnabled', 'locked', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'showTaskbarScore', 'redZoneAccent']) if (typeof patch[key] === 'boolean') result[key] = patch[key];
+  for (const key of ['snapEnabled', 'locked', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'autoStartFavoriteGames', 'showTaskbarScore', 'redZoneAccent']) if (typeof patch[key] === 'boolean') result[key] = patch[key];
   if (['top', 'bottom'].includes(patch.contentAlignment)) result.contentAlignment = patch.contentAlignment;
   return result;
 }

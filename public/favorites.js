@@ -6,9 +6,12 @@ export function createFavoritesFeed({ onUpdate = () => {} } = {}) {
   const feeds = new Map();
   let preferences = { leagueId: 'nfl', favorites: [] }, current = null, running = false;
   function sync(next = preferences, snapshot = current) {
-    preferences = next; current = snapshot;
+    preferences = next;
+    // A selected date can be historical. Background favorite monitoring must
+    // still use today's live scoreboard for that league.
+    current = preferences.date ? null : snapshot;
     const leagues = new Set(normalizeFavorites(preferences.favorites).map(favorite => favorite.leagueId));
-    leagues.delete(preferences.leagueId);
+    if (!preferences.date) leagues.delete(preferences.leagueId);
     for (const [id, value] of feeds) if (!leagues.has(id)) { value.poller.stop(); feeds.delete(id); }
     for (const id of leagues) if (!feeds.has(id)) {
       const value = { state: {data:null,error:null,loading:true}, poller:null };

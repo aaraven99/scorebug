@@ -273,9 +273,9 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
         const game={id:'401700998',leagueId:'nfl',sport:'football',phase:'live',away:{id:'3',abbreviation:'AWY',name:'Away',color:'#e31837',score:14},home:{id:'8',abbreviation:'HME',name:'Home',color:'#013369',score:10},possessionTeamId:'3',period:4,clock:'3:20',downDistance:'1st & 10',fieldPosition:'HME 20'};
         const root=document.querySelector('#scorebug-preview');root.innerHTML=renderScorebug(game,{idPrefix:'qa-red-zone',styleId:'nfl-blades'});
         applyScorebugThemeFrame(root,game,{themeMode:'custom',themeColor:'#123456',redZoneAccent:true},{redZone:isRedZone(game)});
-        return {active:root.dataset.redZone==='true',gradient:getComputedStyle(root,'::before').backgroundImage.includes('linear-gradient')};
+        return {active:root.dataset.redZone==='true',redGradient:getComputedStyle(root,'::before').backgroundImage.includes('#c41f2d')};
       });
-      truth(redZone.active&&redZone.gradient,'A reported opponent-20 field position displays a red gradient frame');if(pass===1)await screenshot(browse,'red-zone-gradient-edge');
+      truth(!redZone.active&&!redZone.redGradient,'A reported opponent-20 field position never adds a red-zone treatment around a scorebug');if(pass===1)await screenshot(browse,'scorebug-without-red-zone-frame');
       await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');await appView(browse,'settings');
       await browse.locator('#theme-mode-select').selectOption('possession');await browse.locator('#red-zone-accent-toggle').check();
       await browse.locator('#auto-favorite-teams-toggle').uncheck();equal((await prefs(browse)).autoFavoriteTeams,false);await browse.locator('#auto-favorite-teams-toggle').check();equal((await prefs(browse)).autoFavoriteTeams,true);
@@ -303,6 +303,8 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await page.selectOption('#league-select','nfl');await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');
       await popup.reload();await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');equal(await popup.locator('svg.scorebug').getAttribute('data-orientation'),'vertical');
       const centerPromise=context.waitForEvent('page');await page.locator('#game-center-button').click();const center=await centerPromise;activePage=center;await center.waitForLoadState('domcontentloaded');await waitBoard(center,'#center-scorebug svg','nfl');
+      const edgeCue=await center.evaluate(()=>{const style=document.createElement('style');style.textContent='body::after{transition:none!important}';document.head.append(style);document.body.dataset.redZone='true';const frame=document.querySelector('#center-scorebug'),result={opacity:Number(getComputedStyle(document.body,'::after').opacity),scorebugRedZone:frame.dataset.redZone,scorebugGradient:getComputedStyle(frame,'::before').backgroundImage};delete document.body.dataset.redZone;style.remove();return result;});
+      truth(edgeCue.opacity>.8&&edgeCue.scorebugRedZone==='false',`Game Center can show the red gradient only at the viewport edge (opacity ${edgeCue.opacity}; scorebug red-zone ${String(edgeCue.scorebugRedZone)}; frame ${edgeCue.scorebugGradient})`);await center.evaluate(()=>delete document.body.dataset.redZone);
       const fieldColor=()=>center.locator('.mini-field .field-turf-base').evaluate(node=>node.getAttribute('style').slice(5));
       await center.locator('.mini-field').waitFor();
       const football=fixtureForLeague('nfl',{directories});

@@ -5,13 +5,14 @@ import { attachDetailsHover } from './details-hover.js';
 import { createGameActivity } from './game-activity.js';
 import { createScoreAnimations } from './score-animation.js';
 import { getLeague } from './sports.js';
+import { gameLeague } from './preferences-model.js';
+import { createFavoritesFeed } from './favorites.js';
 import { gameLabel } from './score-client.js';
-import { widgetPopupSize } from './widget-layout.js';
+import { effectiveFloatingLayout, widgetPopupSize } from './widget-layout.js';
 import { scorebugDimensions, fitScorebugWidth } from './scorebug-layout.js';
 import { createStandbyFeedPool } from './standby-feeds.js';
 import { normalizeCustomScorebugState, readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
 import { applyGameTheme, applyScorebugThemeFrame } from './game-theme.js';
-import { isRedZone } from './field.js';
 
 const desktop = Boolean(window.scorebugDesktop);
 if (desktop) document.body.dataset.desktop = 'true';
@@ -52,7 +53,27 @@ const board = document.createElement('div'); board.className = 'widget-board';
 const hint = document.createElement('span'); hint.className = 'widget-hint'; hint.textContent = 'SCOREBUG / LIVE SPORTS';
 root.append(toolbar, hint, board);
 const floatingCards=new Map();
-const floatingPool=createStandbyFeedPool({onUpdate:()=>{if(preferences.floatingGames?.length)renderFloatingGames();}});
+const floatingPool=createStandbyFeedPool({onUpdate:()=>{const slots=getFloatingSlots();if(slots.length)renderFloatingGames(slots);}});
+let previousLiveFavoriteKeys=new Set();
+const favoritesFeed=createFavoritesFeed({onUpdate:()=>{syncFavoriteFeeds();render();}});
+function favoriteMonitoringEnabled(){return desktop&&Boolean(preferences.autoStartFavoriteGames);}
+function getFloatingSlots(){
+  const manual=preferences.floatingGames||[];
+  if(!favoriteMonitoringEnabled())return manual.map(slot=>({...slot}));
+  const automatic=favoritesFeed.result().games.slice(0,4).map(game=>({leagueId:gameLeague(game),gameId:game.id,date:null,liveGame:game,favoriteFeedDelayed:Boolean(game.favoriteFeedDelayed)}));
+  const occupied=new Set(automatic.map(slot=>`${slot.leagueId}/${slot.gameId}`));
+  return [...automatic,...manual.filter(slot=>!occupied.has(`${slot.leagueId}/${slot.gameId}`))].slice(0,4);
+}
+function syncFavoriteFeeds(){
+  const enabled=favoriteMonitoringEnabled();
+  favoritesFeed.sync({...preferences,favorites:enabled?preferences.favorites:[]},snapshot);
+  if(enabled)favoritesFeed.start();else favoritesFeed.stop();
+  const live=enabled?favoritesFeed.result().games:[];
+  const freshKeys=new Set(live.filter(game=>!game.favoriteFeedDelayed).map(game=>`${gameLeague(game)}/${game.id}`));
+  const activate=[...freshKeys].some(key=>!previousLiveFavoriteKeys.has(key));
+  previousLiveFavoriteKeys=freshKeys;
+  if(desktop)window.scorebugDesktop.syncFavoriteGames?.({count:getFloatingSlots().length,activate})?.catch(()=>{});
+}
 function possessingSide() { const game = selectGame(snapshot.data?.games, preferences); return ['race','leaderboard'].includes(game?.kind) ? 'comparison' : game?.possessionTeamId && game?.possessionTeamId === game?.away?.id ? 'away' : 'home'; }
 const detailsHover = attachDetailsHover(board, { native: desktop, defaultSide: possessingSide });
 const animations = createScoreAnimations(board);
@@ -67,8 +88,8 @@ let regionFrame = null;
 let boardDimensions = null;
 detailsButton.addEventListener('click', () => detailsHover.open());
 
-function fitBoard() {
-  if(preferences.floatingGames?.length){board.style.width='100%';toolbar.style.width='100%';return;}
+function fitBoard(slots=getFloatingSlots()) {
+  if(slots.length){board.style.width='100%';toolbar.style.width='100%';return;}
   if (!boardDimensions) return;
   const padding = getComputedStyle(root);
   const horizontalPadding = parseFloat(padding.paddingLeft) + parseFloat(padding.paddingRight);
@@ -84,13 +105,12 @@ function fitBoard() {
   toolbar.style.width = `${Math.max(0, width)}px`;
 }
 
-function renderFloatingGames(){
-  const slots=preferences.floatingGames||[];
+function renderFloatingGames(slots=getFloatingSlots()){
   // The previous single-game SVG is a direct grid child. Remove it before
   // laying out the card wrappers, or native single-to-multi transitions add
   // an extra invisible row that pushes the saved games outside the window.
   for(const child of [...board.children])if(!child.classList.contains('floating-game-card'))child.remove();
-  board.dataset.multi=String(slots.length>1);board.dataset.count=String(slots.length);
+  board.dataset.multi=String(slots.length>1);board.dataset.count=String(slots.length);board.dataset.layout=effectiveFloatingLayout(preferences);
   board.classList.remove('scorebug-theme-frame');board.dataset.redZone='false';
   board.setAttribute('aria-label',slots.length>1?'Multiple floating scorebugs':'Floating scorebug');
   const wanted=new Set(slots.map(slot=>`${slot.leagueId}/${slot.gameId}/${slot.date||'current'}`));
@@ -105,18 +125,18 @@ function renderFloatingGames(){
       element.append(status,scorebug);entry={element,status,scorebug,svg:''};floatingCards.set(key,entry);
     }
     entry.element.dataset.slot=String(order+1);
-    const state=floatingPool.snapshot(slot),game=selectGame(state.data?.games,{gameId:slot.gameId});
-    const delayed=Boolean(game&&(game.timingStale||feedIsStale(state.data,Boolean(state.error))));
-    applyScorebugThemeFrame(entry.scorebug,game,preferences,{stale:delayed||!game,redZone:isRedZone(game)});
+    const state=slot.liveGame?null:floatingPool.snapshot(slot),game=slot.liveGame||selectGame(state?.data?.games,{gameId:slot.gameId});
+    const delayed=Boolean(game&&(slot.favoriteFeedDelayed||game.timingStale||state&&feedIsStale(state.data,Boolean(state.error))));
+    applyScorebugThemeFrame(entry.scorebug,game,preferences,{stale:delayed||!game});
     if(game){
       const title=`${game.away?.name||game.away?.abbreviation||'Away'} at ${game.home?.name||game.home?.abbreviation||'Home'}`;
       entry.element.title=title;entry.element.setAttribute('aria-label',`${title}, ${delayed?'feed delayed':game.status||'score updated'}`);
-      const orientation=slots.length===1?preferences.orientation:'horizontal';
+      const orientation=slots.length===1?preferences.orientation:preferences.orientation==='vertical'?'vertical':'horizontal';
       const html=renderScorebug(game,{idPrefix:`floating-board-${order+1}`,styleId:'nfl-blades',customTheme,orientation,interactive:false,stale:delayed});
       if(entry.svg!==html){entry.scorebug.innerHTML=html;entry.svg=html;}
       entry.status.textContent=`${getLeague(slot.leagueId)?.name||slot.leagueId} · ${delayed?'Feed delayed':game.status||'Scores updating'}`;
     }else{
-      const label=state.error?'Feed unavailable · reconnecting':state.loading?'Connecting to the saved game':'Game unavailable in this schedule';
+      const label=state?.error?'Feed unavailable · reconnecting':state?.loading?'Connecting to the saved game':'Game unavailable in this schedule';
       entry.element.title=label;entry.element.setAttribute('aria-label',`${getLeague(slot.leagueId)?.name||slot.leagueId} · ${label}`);
       entry.status.textContent=label;
       if(entry.svg!==label){entry.scorebug.replaceChildren();const empty=document.createElement('span');empty.className='floating-game-empty';empty.textContent=label;entry.scorebug.append(empty);entry.svg=label;}
@@ -128,6 +148,8 @@ function updateFloatingSubscriptions(){floatingPool.setSlots(preferences.floatin
 
 function render() {
   document.body.dataset.locked = String(Boolean(preferences.locked));
+  close.title=desktop&&preferences.autoStartFavoriteGames?'Hide to tray':desktop?'Quit Scorebug':'Close window';
+  close.setAttribute('aria-label',close.title);
   document.body.dataset.orientation = preferences.orientation === 'vertical' ? 'vertical' : 'horizontal';
   document.body.style.setProperty('--widget-side-width', `${widgetPopupSize({ ...preferences, orientation: 'vertical' }).width - 16}px`);
   layoutButtons.forEach((button, index) => button.setAttribute('aria-pressed', String((preferences.orientation === 'vertical') === Boolean(index))));
@@ -138,7 +160,8 @@ function render() {
   applyGameTheme(document.documentElement,game,preferences,{stale:delayed});
   const selectedLeague = getLeague(preferences.leagueId);
   boardDimensions = scorebugDimensions(game || {leagueId:preferences.leagueId, sport:selectedLeague?.sport, kind:selectedLeague?.kind}, preferences);
-  fitBoard();
+  const floatingSlots=getFloatingSlots();
+  fitBoard(floatingSlots);
   const gameId = isSupportedGameId(game?.id) ? game.id : null;
   if (desktop && (gameId !== nativeDetailsGameId || preferences.leagueId !== nativeDetailsLeagueId)) {
     nativeDetailsGameId = gameId; nativeDetailsLeagueId = preferences.leagueId;
@@ -147,13 +170,13 @@ function render() {
       : window.scorebugDesktop.setDetailsGameId?.(gameId);
     task?.catch(() => { if(nativeDetailsGameId===gameId)nativeDetailsGameId=undefined; });
   }
-  if(preferences.floatingGames?.length){
-    rendered='';board.classList.add('widget-multi-board');renderFloatingGames();
-    document.title=`${preferences.floatingGames.length} games — Scorebug`;
-    hint.textContent=`${preferences.floatingGames.length} games / ${preferences.anchor||'floating'}`;
+  if(floatingSlots.length){
+    rendered='';board.classList.add('widget-multi-board');renderFloatingGames(floatingSlots);
+    document.title=`${floatingSlots.length} games — Scorebug`;
+    hint.textContent=`${floatingSlots.length} games / ${preferences.anchor||'floating'}`;
   }else if (game) {
     board.dataset.multi='false';board.classList.remove('widget-multi-board');
-    applyScorebugThemeFrame(board,game,preferences,{stale:delayed,redZone:isRedZone(game)});
+    applyScorebugThemeFrame(board,game,preferences,{stale:delayed});
     const html = renderScorebug(game, { idPrefix: 'floating', styleId: preferences.styleId, customTheme, racingRows: preferences.racingRows, orientation: preferences.orientation, statusPosition: topAligned ? 'below' : 'above', stale: delayed });
     if (rendered !== html) { board.innerHTML = html; rendered = html; }
     animations.attach(preferences.orientation);
@@ -203,23 +226,24 @@ function syncNativeRegions() {
   });
 }
 window.addEventListener('resize',()=>{
-  fitBoard();
+  fitBoard(getFloatingSlots());
   animations.attach(preferences.orientation);
   syncNativeRegions();
 });
-const poller = new ScoreboardPoller({ leagueId: preferences.leagueId, date: preferences.date, onUpdate: (next) => { snapshot = next; render(); updateActivity(); } });
+const poller = new ScoreboardPoller({ leagueId: preferences.leagueId, date: preferences.date, onUpdate: (next) => { snapshot = next; syncFavoriteFeeds(); render(); updateActivity(); } });
 onPreferences((next) => {
   const old=preferences;preferences=next;
   if(JSON.stringify(old.floatingGames)!==JSON.stringify(next.floatingGames))updateFloatingSubscriptions();
   if(old.date!==next.date||old.leagueId!==next.leagueId)poller.setContext({date:next.date,leagueId:next.leagueId});
-  if(!desktop&&!document.body.hasAttribute('data-pip')&&window.opener&&['orientation','scale','racingRows','leagueId','floatingGames'].some(key=>old[key]!==next[key])){
+  syncFavoriteFeeds();
+  if(!desktop&&!document.body.hasAttribute('data-pip')&&window.opener&&['orientation','scale','racingRows','leagueId','floatingGames','floatingLayout'].some(key=>old[key]!==next[key])){
     const size=widgetPopupSize(next);
     try{window.resizeTo(size.width+Math.max(0,outerWidth-innerWidth),size.height+Math.max(0,outerHeight-innerHeight));}catch{}
   }
   render();updateActivity();
 });
 listenCustomScorebugState(next=>{customState=normalizeCustomScorebugState(next);customTheme=customScorebugTheme(customState);render();});
-refresh.addEventListener('click', () => { poller.refresh(); floatingPool.refresh(); activity.refresh(); });
+refresh.addEventListener('click', () => { poller.refresh(); floatingPool.refresh(); favoritesFeed.refresh(); activity.refresh(); });
 settings.addEventListener('click', () => {
   if (desktop) window.scorebugDesktop.openSettings();
   else if (window.opener && !window.opener.closed) window.opener.focus();
@@ -232,11 +256,11 @@ gameCenter.addEventListener('click', () => {
 });
 close.addEventListener('click', () => { if (desktop) window.scorebugDesktop.closeWidget(); else window.close(); });
 function checkAge() { if (snapshot.data && feedIsStale(snapshot.data, Boolean(snapshot.error))) render(); }
-updateFloatingSubscriptions();floatingPool.setActive(document.visibilityState!=='hidden');
+updateFloatingSubscriptions();floatingPool.setActive(document.visibilityState!=='hidden');syncFavoriteFeeds();
 render(); activity.start();fantasy.start(); poller.start();
 let ageTimer = setInterval(checkAge, 1000);
 document.addEventListener('visibilitychange',()=>floatingPool.setActive(document.visibilityState!=='hidden'));
-window.addEventListener('pagehide', () => { poller.stop(); activity.stop();fantasy.stop();floatingPool.setActive(false); clearInterval(ageTimer); });
+window.addEventListener('pagehide', () => { poller.stop(); favoritesFeed.stop(); activity.stop();fantasy.stop();floatingPool.setActive(false); clearInterval(ageTimer); });
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) { activity.start();fantasy.start(); poller.start();floatingPool.setActive(document.visibilityState!=='hidden'); clearInterval(ageTimer); ageTimer = setInterval(checkAge, 1000); }
+  if (event.persisted) { activity.start();fantasy.start(); poller.start();syncFavoriteFeeds();floatingPool.setActive(document.visibilityState!=='hidden'); clearInterval(ageTimer); ageTimer = setInterval(checkAge, 1000); }
 });

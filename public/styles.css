@@ -96,6 +96,10 @@ body[data-mode=desktop] .header-links a[href="#help"]{display:none}
 #style-browser-toggle{white-space:nowrap}
 .appearance-options{display:grid;gap:10px;justify-items:start;min-width:0}
 .appearance-options .appearance-toggle{max-width:min(500px,100%);white-space:normal}
+.appearance-options .small-note{max-width:520px;margin:0 0 4px 25px}
+.floating-layout-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,210px);align-items:center;gap:12px;margin:0 0 3px;font-size:12px}
+.floating-layout-row select{height:34px;font-size:12px}
+#floating-layout-note{margin:-1px 0 14px}
 @media(max-width:640px){.appearance-options{gap:12px}}
 .searchable-select{position:relative;min-width:0;width:100%;font-size:12px}
 .searchable-select-source{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}

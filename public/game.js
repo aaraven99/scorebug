@@ -93,10 +93,12 @@ function render() {
   const board = game ? renderScorebug(game, { idPrefix: 'game-center', styleId:preferences.styleId, customTheme, racingRows:preferences.racingRows, orientation: 'horizontal', interactive: false, stale: scoreDelayed || game.timingStale }) : `<p class="empty-note">${snapshot.loading ? 'Connecting to the live feed…' : snapshot.error ? 'Unable to reach the feed. Reconnecting automatically.' : 'Choose Automatic to find a game.'}</p>`;
   updateMarkup($('center-scorebug'), board); animations.attach('horizontal');
   applyGameTheme(document.documentElement,game,preferences,{stale:scoreDelayed||game?.timingStale});
-  applyScorebugThemeFrame($('center-scorebug'),game,preferences,{stale:scoreDelayed||game?.timingStale,redZone:isRedZone(game)});
+  const redZoneEdge=Boolean(preferences.redZoneAccent!==false&&game&&sport==='football'&&!scoreDelayed&&!game.timingStale&&isRedZone(game));
+  document.body.dataset.redZone=String(redZoneEdge);
+  applyScorebugThemeFrame($('center-scorebug'),game,preferences,{stale:scoreDelayed||game?.timingStale});
   const sticky=$('sticky-scorebar');
   updateMarkup($('sticky-scorebug'),game?renderScorebug(game,{idPrefix:'game-center-sticky',styleId:preferences.styleId,customTheme,racingRows:preferences.racingRows,orientation:'horizontal',interactive:false,stale:scoreDelayed||game.timingStale}):'');
-  applyScorebugThemeFrame($('sticky-scorebug'),game,preferences,{stale:scoreDelayed||game?.timingStale,redZone:isRedZone(game)});
+  applyScorebugThemeFrame($('sticky-scorebug'),game,preferences,{stale:scoreDelayed||game?.timingStale});
   sticky.hidden=!game||window.scrollY<240;
   text('center-status', game ? [game.status, game.broadcast, game.venue].filter(Boolean).join(' · ') : 'The last received score stays visible if a feed is interrupted.');
   $('center-league-select').value = preferences.leagueId;

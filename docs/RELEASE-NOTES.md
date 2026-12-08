@@ -1,3 +1,11 @@
+# Scorebug 2.1.19
+
+- **Red-zone edge** appears only at the Game Center screen edges when a fresh football feed reports the ball in the red zone. It never outlines a scorebug.
+- **Floating games** can sit side by side or stack vertically. Side-snapped views always keep games side by side, including in the vertical orientation.
+- **NBA Blades** has more room between scores, eight timeout indicators in two columns per team, and a bonus label when the feed reports it. Timeout totals remain tied to the source data.
+- **Compact labels** above floating scorebugs are now hidden visually while remaining available to screen readers.
+- **Favorite game monitoring** can keep the desktop app in the tray, start it hidden at login, and show live favorite games on the floating board.
+
 # Scorebug 2.1.18
 
 - **Theme settings** color the app and game surfaces from the team with possession, the home team, or a custom color. Scorebugs get a matching edge; choices sync to floating games and Multiview.
