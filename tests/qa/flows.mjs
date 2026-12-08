@@ -303,7 +303,9 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await page.selectOption('#league-select','nfl');await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');
       await popup.reload();await waitBoard(popup,'svg.scorebug','nfl','nfl-blades');equal(await popup.locator('svg.scorebug').getAttribute('data-orientation'),'vertical');
       const centerPromise=context.waitForEvent('page');await page.locator('#game-center-button').click();const center=await centerPromise;activePage=center;await center.waitForLoadState('domcontentloaded');await waitBoard(center,'#center-scorebug svg','nfl');
-      const edgeCue=await center.evaluate(()=>{document.body.dataset.redZone='true';const frame=document.querySelector('#center-scorebug');return{opacity:Number(getComputedStyle(document.body,'::after').opacity),scorebugRedZone:frame.dataset.redZone,scorebugGradient:getComputedStyle(frame,'::before').backgroundImage};});
+      await center.evaluate(()=>{document.body.dataset.redZone='true';});
+      await center.waitForFunction(()=>Number(getComputedStyle(document.body,'::after').opacity)>.8);
+      const edgeCue=await center.evaluate(()=>{const frame=document.querySelector('#center-scorebug');return{opacity:Number(getComputedStyle(document.body,'::after').opacity),scorebugRedZone:frame.dataset.redZone,scorebugGradient:getComputedStyle(frame,'::before').backgroundImage};});
       truth(edgeCue.opacity>.8&&edgeCue.scorebugRedZone==='false',`Game Center can show the red gradient only at the viewport edge (opacity ${edgeCue.opacity}; scorebug red-zone ${String(edgeCue.scorebugRedZone)}; frame ${edgeCue.scorebugGradient})`);await center.evaluate(()=>delete document.body.dataset.redZone);
       const fieldColor=()=>center.locator('.mini-field .field-turf-base').evaluate(node=>node.getAttribute('style').slice(5));
       await center.locator('.mini-field').waitFor();
