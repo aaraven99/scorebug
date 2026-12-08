@@ -1,3 +1,7 @@
+# Scorebug 2.1.21
+
+- **Update notifications** now appear as a persistent toast inside Scorebug Settings, with in-app update and Later actions instead of a separate system dialog.
+
 # Scorebug 2.1.20
 
 - **Scorebug framing** no longer adds a theme-colored outline or glow to floating scorebugs, Game Center, or Multiview. Team colors remain on the surrounding app surfaces.
