@@ -106,6 +106,13 @@ function timeoutRail(team,x,y,w,options,game,paint,{vertical=false}={}) {
   const length=Math.max(3,(w-(max-1)*3)/max);
   return `<g class="variant-timeouts" role="img" aria-label="${remaining} timeouts remaining">${Array.from({length:max},(_,i)=>`<rect x="${vertical?x:x+i*(length+3)}" y="${vertical?y+i*(length+3):y}" width="${vertical?3:length}" height="${vertical?length:3}" fill="${paint.ink}" opacity="${i<remaining?1:.2}"/>`).join('')}</g>`;
 }
+function nbaTimeoutGrid(team,x,y,side,paint,options) {
+  if(options.showTimeouts===false)return '';
+  const remaining=num(team.timeouts),max=num(team.maxTimeouts)??7;
+  if(remaining!==null&&(remaining<0||remaining>max||max>8))return '';
+  const label=remaining===null?'Timeouts unavailable':`${remaining} of ${max} reported timeouts remaining`;
+  return `<g class="variant-timeouts variant-timeouts--nba-grid" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title>${Array.from({length:8},(_,i)=>{const column=Math.floor(i/4),row=i%4,dx=side==='away'?column*8:-column*8;return `<rect x="${x+dx}" y="${y+row*11}" width="5" height="8" rx="1" fill="${paint.ink}" opacity="${remaining!==null&&i<remaining?1:.22}"/>`;}).join('')}</g>`;
+}
 function teamGroup(team,side,box,ctx,{scoreSize=43,name=true,logoWidth=56,logoOnly=false,scoreCard=false,reverse=false,shape='rect',strip=false}={}) {
   const {x,y,w,h}=box,{style,helpers,options,game}=ctx,paint=paletteFor(style,team,side,helpers);
   const path=panelShape(x,y,w,h,shape,side),centerY=y+h*.48;
@@ -334,17 +341,20 @@ function cricket(ctx) {
   return html;
 }
 function bladesAdapted(ctx) {
-  const {teams,helpers,options,v}=ctx;
+  const {teams,helpers,options,v}=ctx,nba=ctx.game?.leagueId==='nba';
   const paths={away:'M30 4H303L285 88H12Z',home:'M308 4H595L577 88H290Z'};
   let html='';
   ['away','home'].forEach(side=> {
-    const team=teams[side],away=side==='away',paint=helpers.teamPalette(team,side),logoX=away?110:488,scoreX=away?241:349;
+    const team=teams[side],away=side==='away',paint=helpers.teamPalette(team,side),logoX=away?110:488,scoreX=nba?(away?232:358):(away?241:349);
     html+=`<g class="bug-team bug-team--${side}" data-team-side="${side}" data-team-id="${esc(team.id||'')}" data-team-fill="${paint.fill}" data-team-border="${paint.border}" data-team-ink="${paint.ink}"><path class="bug-team-panel" d="${paths[side]}" fill="${paint.fill}" stroke="${paint.border}"/>`;
     html+=helpers.logoImage(team,logoX,46,106,62)||label(team.abbreviation||'—',logoX,59,36,{anchor:'middle',fill:paint.ink,width:102});
     const score=scoreValue(team,v.sport);
     html+=label(score,scoreX,70,score.length>2?44:65,{anchor:'middle',weight:900,fill:paint.ink,width:90,italic:true,className:'variant-score'});
-    html+=marker(ctx.game,team,away?185:413,46,22,helpers);
-    html+=timeoutRail(team,away?32:574,15,57,options,ctx.game,paint,{vertical:true});
+    html+=marker(ctx.game,team,nba?(away?174:426):(away?185:413),46,22,helpers);
+    if(nba)html+=nbaTimeoutGrid(team,away?24:576,15,side,paint,options);
+    else html+=timeoutRail(team,away?32:574,15,57,options,ctx.game,paint,{vertical:true});
+    const bonus=ctx.game?.situation?.[`${side}Bonus`]===true||(ctx.game?.situation?.bonusTeamId!=null&&team.id!=null&&String(ctx.game.situation.bonusTeamId)===String(team.id));
+    if(nba&&bonus)html+=label('BONUS',away?67:540,83,9,{anchor:'middle',fill:paint.ink,width:44,className:'variant-bonus'});
     if(options.interactive!==false)html+=target(side,away?32:435,5,138,81,team.name);
     html+='</g>';
   });
@@ -383,7 +393,7 @@ function verticalSets(ctx) {
 }
 function vertical(ctx) {
   if(ctx.style.family==='sets')return verticalSets(ctx);
-  const {style,teams,helpers,v}=ctx;
+  const {style,teams,helpers,v}=ctx,nba=ctx.game?.leagueId==='nba';
   const shape=style.family==='blades'?'slant':['pods','diamond'].includes(style.family)?(['circle','triangle','curved'].includes(style.variant)?'round':style.variant==='shield'?'shield':'bevel'):style.family==='minimal'?'rect':'rect';
   const compact=['corner','banner','sets'].includes(style.family);
   const teamTop=compact?34:4,rowH=compact?80:96,step=rowH+5;
@@ -411,7 +421,11 @@ function vertical(ctx) {
       html+=label(number,80,y+rowH-8,fontSize,{anchor:'middle',fill:paint.ink,weight:900,width:110,className:'variant-score'});
       html+=marker(ctx.game,team,80,y+45,13,helpers);
       const timeoutX=shape==='shield'?(side==='away'?24:132):(side==='away'?(isBlades?20:12):146);
-      html+=timeoutRail(team,timeoutX,y+12,Math.min(52,rowH-20),ctx.options,ctx.game,paint,{vertical:true});
+      if(nba&&isBlades){
+        html+=nbaTimeoutGrid(team,side==='away'?12:146,y+13,side,paint,ctx.options);
+        const bonus=ctx.game?.situation?.[`${side}Bonus`]===true||(ctx.game?.situation?.bonusTeamId!=null&&team.id!=null&&String(ctx.game.situation.bonusTeamId)===String(team.id));
+        if(bonus)html+=label('BONUS',80,y+15,8,{anchor:'middle',fill:paint.ink,width:48,className:'variant-bonus'});
+      }else html+=timeoutRail(team,timeoutX,y+12,Math.min(52,rowH-20),ctx.options,ctx.game,paint,{vertical:true});
       if(ctx.options.interactive!==false)html+=target(side,25,y+3,110,35,team.name);
     }
     html+='</g>';

@@ -23,7 +23,6 @@ import { widgetPopupSize } from './widget-layout.js';
 import { observeSearchableSelects, syncSearchableSelects } from './searchable-select.js';
 import { initializePreferences, getPreferences, updatePreferences, onPreferences, selectGame, activeGames, ScoreboardPoller, feedIsStale, checkedAgo, gameLabel } from './score-client.js';
 import { applyGameTheme, applyScorebugThemeFrame } from './game-theme.js';
-import { isRedZone } from './field.js';
 
 const $ = id => document.getElementById(id);
 const desktop = Boolean(window.scorebugDesktop);
@@ -436,7 +435,7 @@ function renderPreview(){
   const context=`${sample?'sample':'live'}:${game?.id||'none'}:${preferences.date||'current'}:${preferences.styleId}:${customTheme?.id||''}`;
   if(context!==previewContext){previewContext=context;animations.clearDemo();}
   const root=$('scorebug-preview');
-  applyScorebugThemeFrame(root,game,preferences,{stale:delayed,redZone:isRedZone(game)});
+  applyScorebugThemeFrame(root,game,preferences,{stale:delayed});
   if(game){
     const html=renderScorebug(game,{idPrefix:'preview',styleId:preferences.styleId,customTheme,racingRows:preferences.racingRows,orientation:preferences.orientation,demo:sample,stale:delayed});
     if(html!==renderedSvg){root.innerHTML=html;renderedSvg=html;}animations.attach(preferences.orientation);
@@ -515,6 +514,7 @@ function renderStyleGallery(){
 }
 function renderPreferences(){
   const scale=Number(preferences.scale)||1,vertical=preferences.orientation==='vertical';$('size-range').value=String(scale);label('size-value',`${Math.round(scale*100)}%`);
+  $('floating-layout-select').value=preferences.floatingLayout==='stacked'?'stacked':'side-by-side';$('floating-layout-select').disabled=vertical;$('floating-layout-note').hidden=!vertical;
   for(const button of $('browser-layout-controls').querySelectorAll('button[data-orientation]'))button.setAttribute('aria-pressed',String(button.dataset.orientation===(vertical?'vertical':'horizontal')));
   $('scorebug-preview').style.width=`${(vertical?144:520)*scale}px`;$('preview-stage').dataset.orientation=vertical?'vertical':'horizontal';
   $('date-input').value=preferences.date?`${preferences.date.slice(0,4)}-${preferences.date.slice(4,6)}-${preferences.date.slice(6,8)}`:'';$('snap-checkbox').checked=preferences.snapEnabled!==false;$('lock-checkbox').checked=Boolean(preferences.locked);
@@ -524,6 +524,7 @@ function renderPreferences(){
   $('dark-mode-toggle').checked=Boolean(preferences.darkMode);document.body.dataset.theme=preferences.darkMode?'dark':'light';
   $('theme-mode-select').value=preferences.themeMode||'possession';$('theme-color-input').value=preferences.themeColor||'#245e46';$('theme-color-control').hidden=preferences.themeMode!=='custom';$('red-zone-accent-toggle').checked=preferences.redZoneAccent!==false;
   $('auto-favorite-teams-toggle').checked=preferences.autoFavoriteTeams!==false;
+  $('auto-start-favorite-games-option').hidden=!desktop;$('auto-start-favorite-games-note').hidden=!desktop;$('auto-start-favorite-games-toggle').checked=Boolean(preferences.autoStartFavoriteGames);
   $('taskbar-score-toggle').checked=Boolean(preferences.showTaskbarScore);
   label('style-note',styleDescription(preferences.styleId,sampleGame())||'The selected look uses the current sport’s scores and information.');renderStyleGallery();renderOtherLiveGames();
 }
@@ -531,7 +532,7 @@ function renderSelectedFeed(state){snapshot=state;renderPreview();renderGames();
 const poller=new ScoreboardPoller({leagueId:preferences.leagueId,date:null,onUpdate:state=>{currentSnapshot=state;if(!preferences.date)renderSelectedFeed(state);else renderLiveGames();}});
 const datedPoller=new ScoreboardPoller({leagueId:preferences.leagueId,date:preferences.date,onUpdate:state=>{datedSnapshot=state;if(preferences.date)renderSelectedFeed(state);}});
 onPreferences(next=>{
-  const old=preferences,leagueChanged=old.leagueId!==next.leagueId,sizeChanged=old.orientation!==next.orientation||old.scale!==next.scale||old.racingRows!==next.racingRows||leagueChanged||JSON.stringify(old.floatingGames)!==JSON.stringify(next.floatingGames);preferences=next;
+  const old=preferences,leagueChanged=old.leagueId!==next.leagueId,sizeChanged=old.orientation!==next.orientation||old.scale!==next.scale||old.racingRows!==next.racingRows||old.floatingLayout!==next.floatingLayout||leagueChanged||JSON.stringify(old.floatingGames)!==JSON.stringify(next.floatingGames);preferences=next;
   if(leagueChanged||old.date!==next.date||old.gameId!==next.gameId){demoReference=false;animations.clearDemo();previewDetails.close({immediate:true});}
   if(leagueChanged){reference=false;directory=[];directoryLeague=null;currentSnapshot={data:null,error:null,loading:true};datedSnapshot=currentSnapshot;snapshot=currentSnapshot;poller.setContext({leagueId:next.leagueId,date:null});loadDirectory();}
   if(leagueChanged||old.date!==next.date){
@@ -568,6 +569,7 @@ $('theme-mode-select').addEventListener('change',event=>updatePreferences({theme
 $('theme-color-input').addEventListener('input',event=>updatePreferences({themeColor:event.target.value}));
 $('red-zone-accent-toggle').addEventListener('change',event=>updatePreferences({redZoneAccent:event.target.checked}));
 $('auto-favorite-teams-toggle').addEventListener('change',event=>{autoFavoritePaused=false;autoFavoriteSelection=null;updatePreferences({autoFavoriteTeams:event.target.checked});});
+$('auto-start-favorite-games-toggle').addEventListener('change',event=>updatePreferences({autoStartFavoriteGames:event.target.checked}));
 $('taskbar-score-toggle').addEventListener('change',event=>updatePreferences({showTaskbarScore:event.target.checked}));
 $('style-select').addEventListener('change',event=>chooseStyle(event.target.value));
 $('custom-design-select').addEventListener('change',event=>{
@@ -613,6 +615,7 @@ $('week-button').addEventListener('click',()=>changeSelection({date:null,gameId:
 $('size-range').addEventListener('input',event=>updatePreferences({scale:Number(event.target.value)}));
 $('racing-rows').addEventListener('input',event=>{previewDetails.close({immediate:true});updatePreferences({racingRows:Number(event.target.value)});});
 $('browser-layout-controls').addEventListener('click',event=>{const button=event.target.closest('button[data-orientation]');if(desktop||!button)return;previewDetails.close();updatePreferences({orientation:button.dataset.orientation==='vertical'?'vertical':'horizontal'});});
+$('floating-layout-select').addEventListener('change',event=>updatePreferences({floatingLayout:event.target.value==='stacked'?'stacked':'side-by-side'}));
 $('reference-toggle').addEventListener('click',()=>{reference=!(reference||demoReference);demoReference=false;animations.clearDemo();previewDetails.close();renderPreview();updateActivity();});
 $('demo-event').addEventListener('change',()=>renderDemoControls(reference||demoReference?sampleGame():activity.getDisplayGame(selectGame(snapshot.data?.games,preferences)),reference||demoReference));
 $('demo-play').addEventListener('click',()=>{

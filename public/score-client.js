@@ -4,7 +4,7 @@ import { LIVE_POLL_INTERVAL_MS, FEED_REQUEST_TIMEOUT_MS, nextPollDelay, response
 import { createPreferenceURLSync, URL_PREFERENCE_FIELDS } from './preference-url.js';
 import { saveUserState } from './user-state-storage.js';
 
-export const DEFAULT_PREFERENCES = Object.freeze({ gameId: null, team: null, date: null, leagueId: 'nfl', styleId: 'nfl-blades', styleAuto: true, racingRows: 6, favorites: [], fantasyLineup: Object.freeze([]), floatingGames: Object.freeze([]), favoriteStyleIds: Object.freeze([]), favoriteLeagueIds: Object.freeze([]), darkMode: false, themeMode: 'possession', themeColor: '#245e46', redZoneAccent: true, autoFavoriteTeams: true, showTaskbarScore: false, scale: 1, anchor: 'bottom-center', orientation: 'horizontal', snapEnabled: true, locked: false });
+export const DEFAULT_PREFERENCES = Object.freeze({ gameId: null, team: null, date: null, leagueId: 'nfl', styleId: 'nfl-blades', styleAuto: true, racingRows: 6, favorites: [], fantasyLineup: Object.freeze([]), floatingGames: Object.freeze([]), floatingLayout: 'side-by-side', favoriteStyleIds: Object.freeze([]), favoriteLeagueIds: Object.freeze([]), darkMode: false, themeMode: 'possession', themeColor: '#245e46', redZoneAccent: true, autoFavoriteTeams: true, autoStartFavoriteGames: false, showTaskbarScore: false, scale: 1, anchor: 'bottom-center', orientation: 'horizontal', snapEnabled: true, locked: false });
 // Older open tabs rewrite records using their older schema. Migrate their last
 // saved choice once, then keep the current schema out of that write-back loop.
 const KEY = 'scorebug.preferences.v2';

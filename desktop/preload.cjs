@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('scorebugDesktop', {
   isDesktop: true,
   getPreferences: () => ipcRenderer.invoke('scorebug:preferences:get'),
   setPreferences: (patch) => ipcRenderer.invoke('scorebug:preferences:set', patch),
+  syncFavoriteGames: (state) => ipcRenderer.invoke('scorebug:favorites:update', state),
   getUpdateState: () => ipcRenderer.invoke('scorebug:updates:get'),
   checkForUpdates: () => ipcRenderer.invoke('scorebug:updates:check'),
   restartToUpdate: () => ipcRenderer.invoke('scorebug:updates:restart'),

@@ -96,6 +96,10 @@ function cleanPatch(patch) {
   }
   if (Object.hasOwn(patch, 'favorites')) clean.favorites = cleanFavorites(patch.favorites);
   if (Object.hasOwn(patch, 'floatingGames')) clean.floatingGames = cleanFloatingGames(patch.floatingGames);
+  if (Object.hasOwn(patch, 'floatingLayout')) {
+    if (!['side-by-side', 'stacked'].includes(patch.floatingLayout)) throw new TypeError('Invalid floating game layout');
+    clean.floatingLayout = patch.floatingLayout;
+  }
   if (Object.hasOwn(patch, 'favoriteStyleIds')) clean.favoriteStyleIds = cleanFavoriteStyleIds(patch.favoriteStyleIds);
   if (Object.hasOwn(patch, 'team')) {
     if (patch.team !== null && (typeof patch.team !== 'string' || !/^(?:[A-Z\d]{1,16}|[a-z][a-z0-9.-]{0,39}:[a-zA-Z0-9_-]{1,48})$/.test(patch.team))) throw new TypeError('Invalid team');
@@ -130,7 +134,7 @@ function cleanPatch(patch) {
     if (patch.anchor !== null && !ANCHORS.includes(patch.anchor)) throw new TypeError('Invalid position');
     clean.anchor = patch.anchor;
   }
-  for (const key of ['snapEnabled', 'locked', 'autoUpdates', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'showTaskbarScore', 'redZoneAccent']) {
+  for (const key of ['snapEnabled', 'locked', 'autoUpdates', 'styleAuto', 'darkMode', 'autoFavoriteTeams', 'autoStartFavoriteGames', 'showTaskbarScore', 'redZoneAccent']) {
     if (Object.hasOwn(patch, key)) {
       if (typeof patch[key] !== 'boolean') throw new TypeError(`Invalid ${key}`);
       clean[key] = patch[key];

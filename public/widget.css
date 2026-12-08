@@ -112,3 +112,10 @@
 .widget-settings-icon{display:none!important}
 .widget-page[data-desktop] .widget-settings-icon{display:block!important;width:16px;height:16px}
 .widget-toolbar button:hover,.widget-toolbar a:hover{background:color-mix(in srgb,var(--scorebug-theme-color,#46533a) 42%,#141a16)}
+
+/* Keep per-card status announcements available to assistive technology without
+   adding broadcast labels above the artwork in the compact floating view. */
+.widget-page .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.widget-page:not([data-desktop])[data-orientation=vertical] .widget-board.widget-multi-board{max-width:none}
+.widget-page .widget-board.widget-multi-board[data-layout="stacked"]{grid-template-columns:minmax(0,1fr)}
+.widget-page[data-orientation="vertical"] .widget-board.widget-multi-board{grid-template-columns:repeat(2,minmax(0,1fr))}
