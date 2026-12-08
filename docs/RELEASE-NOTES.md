@@ -1,3 +1,8 @@
+# Scorebug 2.1.20
+
+- **Scorebug framing** no longer adds a theme-colored outline or glow to floating scorebugs, Game Center, or Multiview. Team colors remain on the surrounding app surfaces.
+- **Red-zone cue** remains a gradient only at the Game Center window edges when a fresh football feed reports the ball in the red zone. It never appears around a scorebug or in a floating window.
+
 # Scorebug 2.1.19
 
 - **Red-zone edge** appears only at the Game Center screen edges when a fresh football feed reports the ball in the red zone. It never outlines a scorebug.

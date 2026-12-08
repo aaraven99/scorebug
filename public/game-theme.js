@@ -45,7 +45,8 @@ export function applyGameTheme(target, game, preferences = {}, { stale = false }
 export function applyScorebugThemeFrame(target, game, preferences = {}, options = {}) {
   if (!target) return;
   applyGameTheme(target, game, preferences, options);
-  target.classList.add('scorebug-theme-frame');
-  // Red-zone styling belongs to the Game Center viewport edge, never to a scorebug.
+  // Scorebug colors belong to the surrounding app surface. Only Game Center
+  // adds a red-zone cue, and it does so on the viewport edge.
+  target.classList.remove('scorebug-theme-frame');
   target.dataset.redZone = 'false';
 }
