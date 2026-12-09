@@ -1,8 +1,8 @@
-# Develop and test Scorebug
+# Develop and verify Scorebug
 
-[Back to setup](../README.md) · [Data coverage and limits](DATA.md) · [Publish a release](GITHUB-ACCESS.md)
+[Back to setup](../README.md) · [Data coverage](DATA.md) · [Release workflow](GITHUB-ACCESS.md)
 
-## Run the website
+## Run the web app
 
 Install Node.js 22 or newer, then run:
 
@@ -13,29 +13,25 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The local server and Vercel use the same API handlers. No API key is required for the basic score feeds. Optional OpenF1 live access is explained in [DATA.md](DATA.md#formula-1-timing).
+Open `http://localhost:3000`. The app uses the same API handlers locally and on
+Vercel. Basic score feeds do not need an API key. Current product support is
+NFL, NBA, and college football, with Blades as the only built-in style.
 
-## Run the floating desktop app
+## Run the Windows desktop app
 
-```sh
+On Windows, install desktop dependencies and start the app:
+
+```powershell
 npm ci --prefix desktop
-```
-
-On a Mac, install Apple's Command Line Tools if they are missing. Run `xcode-select --install` and finish that installer, then build the drag-release helper:
-
-```sh
-npm run build:mac-helper --prefix desktop
-```
-
-Start the app:
-
-```sh
 npm run desktop
 ```
 
-The Mac app requires macOS 13 or newer. Run native tests on the operating system being tested; browser previews cannot verify a Windows or Mac window.
+Native desktop support is Windows only. Native smoke checks must run on Windows;
+browser previews cannot verify window transparency, snapping, taskbar controls,
+or updater behavior. Native macOS packaging is discontinued. Safari and WebKit
+remain supported as browsers.
 
-## Check a change
+## Verify a change
 
 ```sh
 npm test
@@ -46,67 +42,60 @@ npm run qa
 npm run qa:mobile
 ```
 
-The tests cover sports data, event detection, favorites, style rendering, game identity, polling, hover geometry and desktop updates. The browser checks run every league/style/orientation combination three times and repeat user workflows in Chromium and WebKit, including phone Standby. These are required for every edit; see [the QA guide](QA.md) and [project instructions](../AGENTS.md). Reports and screenshots are saved under `test-results/qa/` and uploaded by CI. On Windows or Mac, also run:
+The test suite covers data validation, feed behavior, events, custom designs,
+preferences, style rendering, Multiview, Game Center, hover details, and Windows
+update logic. The historical renderer matrix remains broader than the current
+product catalog to detect regressions in dormant designs. Browser reports and
+screenshots go under `test-results/qa/`; see [QA.md](QA.md) for the counts and
+their limits.
 
-```sh
+On Windows, also run the native smoke and packaging gates:
+
+```powershell
 npm run test:smoke --prefix desktop
-```
-
-That opens real windows and checks preload access, positioning, snapping, transparency, stats extensions and full-screen mode. It includes deterministic NBA and F1 examples, so feed availability does not decide whether the window tests pass. Mac runs need the helper built first.
-
-For release-script changes, run these with Python 3 (`python3` on macOS):
-
-```sh
-python scripts/test_package_windows_release.py
-python scripts/test_combine_desktop_release.py
-```
-
-## Build installers
-
-On Windows:
-
-```sh
 npm run dist:win --prefix desktop
 python scripts/package_windows_release.py
 ```
 
-On an Apple Silicon Mac:
+The smoke run opens real windows and records preload access, positioning,
+snapping, transparency, statistics, and full-screen behavior. It does not prove
+multi-monitor or device combinations that are unavailable on the machine.
 
-```sh
-npm run dist:mac --prefix desktop -- --arm64
-```
+## API examples
 
-Use `--x64` on an Intel Mac. Builds appear in `desktop/release/`. The release workflow also launches each packaged Mac app and verifies its architecture, signature and archives before preparing the public downloads. See [the release guide](GITHUB-ACCESS.md#publish-a-new-download) for the complete process.
-
-The Windows installer supports automatic feature updates. Portable Windows copies and the current Mac builds need a new download for feature updates. Mac builds are ad-hoc signed, without Apple Developer ID signing or notarization. They may need **System Settings → Privacy & Security → Open Anyway** on first launch. [Apple explains this step](https://support.apple.com/en-us/102445).
-
-## APIs
-
-All three routes accept `GET` and `HEAD`. League names come from `public/sports.js`; omitting the scoreboard or teams league selects NFL. Dates use `YYYYMMDD`.
+All API routes accept `GET` and `HEAD`. League identifiers are validated against
+the enabled product list; omitting a league selects NFL. Dates use `YYYYMMDD`.
 
 | Request | Returns |
 | --- | --- |
-| `/api/scoreboard?league=nba` | Current NBA games |
-| `/api/scoreboard?league=mlb&date=20261101` | Games for a selected date |
-| `/api/game?league=nba&id=nba:401000001` | One game's stats and events |
-| `/api/game?league=f1&id=f1:401000001&date=20261101` | Details for a dated session |
-| `/api/teams?league=nhl` | Teams available to save as favorites |
+| `/api/scoreboard?league=nfl` | Current NFL games |
+| `/api/scoreboard?league=nba&date=20261208` | NBA games for a selected date |
+| `/api/scoreboard?league=cfb` | College football games |
+| `/api/game?league=nba&id=nba:401000001` | One game's statistics and events |
+| `/api/teams?league=nfl` | NFL teams available for favorites |
 
-The IDs above illustrate the format. Use an actual ID from a scoreboard response. NFL keeps its existing IDs; other sports use a league prefix, such as `nba:` or `f1:`. Requests reject invalid leagues, dates and mismatched identities.
+Use an actual identifier from an API response. Requests reject disabled leagues,
+invalid dates, and mismatched game identities.
 
-The client usually checks scores and selected-game details every two seconds without reloading the page. Requests do not overlap, failures back off, and stale data keeps its original timestamp. Provider updates can arrive later than the polling interval. F1 detailed timing has its own cache and access limits. [DATA.md](DATA.md) describes the feeds, fallbacks and unavailable fields.
+The client polls live scores and selected-game details without reloading the
+page. Requests do not overlap, failures back off, and stale data retains its
+original timestamp. The provider can update later than the polling interval.
+See [DATA.md](DATA.md) for provider coverage and limits.
 
-## Where to edit
+## Main code areas
 
 | Area | Main files |
 | --- | --- |
-| Leagues and provider data | `public/sports.js`, `lib/multisport.mjs`, `lib/openf1.mjs`; existing NFL adapters remain in `lib/` |
-| Styles and scorebug drawing | `public/scorebug-styles.js`, `scorebug.js`, `scorebug-variants.js`, `scorebug.css` |
-| Preferences, favorites and polling | `public/preferences-model.js`, `favorites.js`, `style-favorites.js`, `score-client.js`, `game-details-client.js` |
-| Sport stats and animations | `public/sport-stats.js`, `sport-events.js`, `game-activity.js`, `score-animation.js` |
-| Hover stats and full-screen view | `public/details-*`, `game-view.js`, `sport-view.js`, `game.js` |
-| Phone Standby and multiple scores | `public/standby.html`, `standby.js`, `standby-model.js`, `standby-feeds.js`, `standby-screen.js`, `standby.css` |
-| Repeated browser and visual QA | `scripts/qa-scorebug.mjs`, `tests/qa/`, `docs/QA.md` |
-| Native windows and releases | `desktop/`, `scripts/package_*_release.py`, `scripts/combine_desktop_release.py`, `.github/workflows/desktop.yml` |
+| Enabled leagues and release flags | `public/release-capabilities.json`, `public/sports.js`, `lib/` |
+| Blades and historical renderers | `public/scorebug-styles.js`, `public/scorebug.js`, `public/scorebug-variants.js`, `public/scorebug.css` |
+| Preferences and polling | `public/preferences-model.js`, `public/score-client.js`, `public/game-details-client.js` |
+| Custom designs | `public/custom-scorebugs.js`, custom design UI in `public/app.js` |
+| Favorites and fantasy | `public/favorites.js`, `public/fantasy-*.js`, `public/favorite-search.js` |
+| Events and animation | `public/sport-events.js`, `public/game-activity.js`, `public/score-animation.js` |
+| Game Center | `public/game.html`, `public/game.js`, `public/game-view.js`, `public/sport-view.js` |
+| Browser Multiview and floating scorebug | `public/standby.*`, `public/widget.*`, `public/widget-layout.js` |
+| Browser QA | `scripts/qa-scorebug.mjs`, `tests/qa/`, `docs/QA.md` |
+| Windows desktop and releases | `desktop/`, `.github/workflows/desktop.yml`, `scripts/package_windows_release.py` |
 
-Keep game and team IDs scoped to their league. Style changes must retain the selected sport's data and hover targets. New stats should stay unavailable when a feed does not report them; samples and animation demos must remain clearly labeled.
+Keep game and team identifiers league-scoped. Never fill missing live stats with
+sample values. Label sample games and animation demos as previews.

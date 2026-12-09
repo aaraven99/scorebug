@@ -173,17 +173,17 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await page.keyboard.press('Home');await page.waitForFunction(()=>document.querySelector('#tab-watch').getAttribute('aria-selected')==='true');
       truth(await page.locator('[data-app-panel="watch"]').isVisible());
     });
-    await check(`p${pass}:all-league-style-dropdowns`,async()=>{
+    await check(`p${pass}:enabled-league-and-style-selection`,async()=>{
       equal(await page.locator('#league-select option').count(),LEAGUES.length,'All supported leagues are selectable');
       equal(await page.locator('#league-select option').evaluateAll(nodes=>nodes.map(node=>node.value)),['nfl','nba','cfb'],'NFL, NBA, and college football are the only selectable leagues');
-      equal(await page.locator('#game-league-select option').count(),LEAGUES.length,'Choose game also has every supported league');
-      if(!await page.locator('#other-games').evaluate(node=>node.open))await page.locator('#other-games > summary').click();
-      await page.selectOption('#game-league-select','nba');await waitBoard(page,'#scorebug-preview svg.scorebug','nba');
+      equal(await page.locator('#game-league-select').count(),0,'The game picker has only one league selector');
+      truth(await page.locator('#other-games').evaluate(node=>node.open),'League, matchup, and date choices are immediately visible');
       await page.selectOption('#league-select','nba');
+      await waitBoard(page,'#scorebug-preview svg.scorebug','nba');
       await page.locator('#league-select-search').fill('NBA');await page.locator('#league-select-options [data-value="nba"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','nba');
       await appView(page,'styles');
       await page.locator('#style-select-search').fill('Blades');await page.locator('#style-select-options [data-value="nfl-blades"]').click();await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');
-      equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'false');await page.locator('#style-browser-toggle').click();equal(await page.locator('#style-browser-toggle').getAttribute('aria-expanded'),'true');truth(await page.locator('#style-browser-close').isVisible(),'Browse styles opens a dedicated full-screen page');await page.locator('#style-browser-close').click();
+      equal(await page.locator('#style-select option').evaluateAll(nodes=>nodes.map(node=>node.value)),['nfl-blades'],'Only Blades is available as a built-in style');equal(await page.locator('#style-browser-toggle,#favorite-styles').count(),0,'The one-style release removes its redundant gallery and favorites UI');
       await appView(page,'watch');
       for(const league of LEAGUES){
         await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg.scorebug',league.id,'nfl-blades');
@@ -196,22 +196,13 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       }
       equal(await page.evaluate(()=>window.__qaHistoryErrors),[],'Rapid real dropdown changes must not exceed the browser History API limit');
     });
-    await check(`p${pass}:favorite-style-keyboard-and-persistence`,async()=>{
+    await check(`p${pass}:single-style-selection-and-persistence`,async()=>{
       await appView(page,'watch');await page.selectOption('#league-select','nba');await appView(page,'styles');await page.selectOption('#style-select','nfl-blades');await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');
       equal((await page.locator('#style-select option:checked').textContent()).trim(), 'Blades (2020–2022)');
-      const before=await prefs(page);await page.locator('#favorite-current-style').focus();await page.keyboard.press('Space');
-      await page.waitForFunction(()=>document.querySelector('#favorite-current-style').getAttribute('aria-pressed')==='true');
-      const next=await prefs(page);equal(next.favoriteStyleIds,['nfl-blades']);equal([next.leagueId,next.gameId,next.styleId,next.styleAuto],[before.leagueId,before.gameId,before.styleId,before.styleAuto]);
-      equal((await page.locator('#style-select option:checked').textContent()).trim(), 'Blades (2020–2022)');
-      equal((await page.locator('[data-pick-style="nfl-blades"]').textContent()).trim(), 'Blades · 2020–2022');
-      await page.reload();await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');await appView(page,'styles');equal((await prefs(page)).favoriteStyleIds,['nfl-blades']);
-      await page.locator('#style-browser-toggle').click();
-      equal((await page.locator('.style-card[data-style-id="nfl-blades"] small').textContent()).trim(), '2020–2022');
-      await page.locator('#favorite-styles-only').check();equal(await page.locator('.style-card').count(),1);
-      truth(await page.locator('.style-card small').isHidden(),'Favorites-only cards show the name without the era');
-      await page.locator('.style-card [data-style-action="favorite"]').click();await page.waitForFunction(()=>document.querySelectorAll('.style-card').length===0);
-      equal((await prefs(page)).favoriteStyleIds,[]);truth(await page.evaluate(()=>document.activeElement?.id==='favorite-styles-only'),'Focus returns to a stable control after removing the only filtered card');
-      await page.locator('#favorite-styles-only').uncheck();await page.locator('#style-browser-close').click();
+      const before=await prefs(page);await page.selectOption('#style-select','nfl-blades');
+      const next=await prefs(page);equal([next.leagueId,next.gameId,next.styleId,next.styleAuto],[before.leagueId,before.gameId,before.styleId,before.styleAuto]);
+      await page.reload();await waitBoard(page,'#scorebug-preview svg.scorebug','nba','nfl-blades');await appView(page,'styles');equal((await prefs(page)).styleId,'nfl-blades');
+      equal(await page.locator('#style-browser-toggle').count(),0,'No unused built-in gallery is exposed');
     });
     await check(`p${pass}:global-directory-search-and-favorites`,async()=>{
       await appView(page,'favorites');await page.locator('#favorite-editor-toggle').click();await page.locator('#favorite-search').fill('Chicago Bears');
@@ -256,15 +247,15 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       const picked=await prefs(browse);equal(picked.leagueId,picked.gameId.includes(':')?picked.gameId.split(':')[0]:'nfl','Choosing a cross-league game updates its league and pinned game together');
       await appView(browse,'favorites');await browse.locator('[data-favorite-league-id="nba"]').click();await appView(browse,'watch');await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
       await appView(browse,'settings');
-      await browse.locator('#dark-mode-toggle').check();await browse.waitForFunction(()=>document.body.dataset.theme==='dark');
-      equal((await prefs(browse)).darkMode,true);
+      await browse.locator('#appearance-mode-select').selectOption('dark');await browse.waitForFunction(()=>document.body.dataset.theme==='dark');
+      equal((await prefs(browse)).appearanceMode,'dark');
       await browse.locator('#theme-mode-select').selectOption('home');equal((await prefs(browse)).themeMode,'home','Home colors can be selected as the theme');
       await browse.locator('#theme-mode-select').selectOption('custom');await browse.locator('#theme-color-input').fill('#123456');
       await browse.waitForFunction(()=>getComputedStyle(document.documentElement).getPropertyValue('--scorebug-theme-color').trim()==='#123456');
       equal((await prefs(browse)).themeColor,'#123456','Custom theme colors apply to the live preview');
       await browse.locator('#red-zone-accent-toggle').uncheck();equal((await prefs(browse)).redZoneAccent,false,'Red-zone edge can be turned off');
       await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');
-      await appView(browse,'settings');await browse.waitForFunction(()=>document.body.dataset.theme==='dark'&&document.querySelector('#dark-mode-toggle').checked);
+      await appView(browse,'settings');await browse.waitForFunction(()=>document.body.dataset.theme==='dark'&&document.querySelector('#appearance-mode-select').value==='dark');
       equal((await prefs(browse)).themeMode,'custom','Theme choice survives a reload');equal((await prefs(browse)).themeColor,'#123456');equal((await prefs(browse)).redZoneAccent,false);
       if(pass===1)await screenshot(browse,'settings-dark-mode');
       await appView(browse,'watch');if(pass===1)await screenshot(browse,'custom-scorebug-theme');
@@ -279,7 +270,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       await browse.reload();await waitBoard(browse,'#scorebug-preview svg.scorebug','nba');await appView(browse,'settings');
       await browse.locator('#theme-mode-select').selectOption('possession');await browse.locator('#red-zone-accent-toggle').check();
       await browse.locator('#auto-favorite-teams-toggle').uncheck();equal((await prefs(browse)).autoFavoriteTeams,false);await browse.locator('#auto-favorite-teams-toggle').check();equal((await prefs(browse)).autoFavoriteTeams,true);
-      await browse.locator('#dark-mode-toggle').uncheck();await browse.waitForFunction(()=>document.body.dataset.theme==='light');
+      await browse.locator('#appearance-mode-select').selectOption('light');await browse.waitForFunction(()=>document.body.dataset.theme==='light');
       await discovery.context.close();activePage=page;
     });
     await check(`p${pass}:favorite-team-auto-start-setting`,async()=>{
@@ -322,6 +313,16 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       equal(await center.locator('#center-field').evaluate(node=>getComputedStyle(node).getPropertyValue('--team-surface').trim()),homeColor);
       net.modes.nfl='ok';
       await center.selectOption('#center-league-select','nba');await waitBoard(center,'#center-scorebug svg','nba');await center.waitForFunction(()=>document.querySelector('#center-comparison').textContent.includes('Three-point percentage'));truth(!(await center.locator('#center-comparison').innerText()).includes('Total yards'),'Basketball details must not contain football yardage');
+      const gameCenterContrast=await center.evaluate(()=>{
+        document.documentElement.dataset.theme='light';document.body.dataset.theme='light';
+        const luminance=color=>color.match(/[\d.]+/g).slice(0,3).map(Number).map(channel=>channel>1?channel/255:channel).map(channel=>channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4).reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);
+        return[...document.querySelectorAll('#center-insights .metric-drivers,#center-insights .estimate-drivers,#center-plays .play-position,#center-plays .play-score,#center-info .officials strong')].filter(node=>node.textContent.trim()).map(node=>{
+          const surface=node.closest('.game-section'),foreground=luminance(getComputedStyle(node).color),background=luminance(getComputedStyle(surface).backgroundColor);
+          return{selector:node.className,ratio:(Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05)};
+        });
+      });
+      truth(gameCenterContrast.length>0,'The live NBA fixture includes Game Center explanatory text for contrast verification');
+      truth(gameCenterContrast.every(item=>item.ratio>=4.5),`Game Center secondary text meets WCAG AA in light mode: ${JSON.stringify(gameCenterContrast)}`);
       await center.selectOption('#center-league-select','nfl');await waitBoard(center,'#center-scorebug svg','nfl');
       await center.waitForSelector('#center-field .mini-field');
       const field=await center.locator('#center-field .mini-field').evaluate(node=>({viewBox:node.getAttribute('viewBox'),width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height,logos:[...node.querySelectorAll('image')].map(image=>image.getAttribute('href'))}));
@@ -342,15 +343,16 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       if(pass===1)await screenshot(center,'game-center-basketball');await center.close();await popup.close();await appView(page,'settings');await page.locator('button[data-orientation="horizontal"]').click();await appView(page,'watch');
     });
     await check(`p${pass}:all-sport-demo-entry-and-exit`,async()=>{
-      await appView(page,'watch');if(!await page.locator('.watch-demo').evaluate(node=>node.open))await page.locator('.watch-demo > summary').click();
+      await appView(page,'watch');truth(await page.locator('#demo-play').isHidden(),'Animation demos are removed from Watch');
       const testedSports=new Set();
       for(const league of LEAGUES){if(testedSports.has(league.sport))continue;testedSports.add(league.sport);
-        await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg',league.id);
+        await page.selectOption('#league-select',league.id);await waitBoard(page,'#scorebug-preview svg',league.id);await appView(page,'styles');truth(await page.locator('#style-animation-preview').isVisible()&&await page.locator('#demo-play').isVisible(),'Animation demos live in Styles');
+        await waitBoard(page,'#style-animation-preview svg.scorebug',league.id,'nfl-blades');
         const options=await page.locator('#demo-event option').evaluateAll(nodes=>nodes.map(node=>node.value));equal(options,eventsForSport(league.sport).map(event=>event.kind));
         const events=eventsForSport(league.sport);await page.evaluate(()=>{window.__qaAnimationEvents=[];});
         for(const [index,event]of events.entries()){
           if(index===0){await page.selectOption('#demo-event',event.kind);await page.locator('#demo-play').click();}
-          const overlay=page.locator('.score-animation');await overlay.waitFor({state:'visible'});await page.waitForFunction(kind=>document.querySelector('.score-animation')?.dataset.kind===kind,event.kind);
+          const overlay=page.locator('#style-animation-preview .score-animation');await overlay.waitFor({state:'visible'});await page.waitForFunction(kind=>document.querySelector('#style-animation-preview .score-animation')?.dataset.kind===kind,event.kind);
           equal(await overlay.locator('.score-animation-title').innerText(),event.title);equal(await overlay.getAttribute('data-demo'),'true');
           if(event.kind==='touchdown'){
             const colorTreatment=await overlay.evaluate(node=>{const style=getComputedStyle(node),rail=getComputedStyle(node,'::before'),mark=getComputedStyle(node.querySelector('.score-animation-art'));return{eventColor:node.style.getPropertyValue('--event-color'),background:style.backgroundImage,border:style.borderTopColor,railWidth:parseFloat(rail.width),railBackground:rail.backgroundImage,markBorder:mark.borderTopColor};});
@@ -369,9 +371,10 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
           truth(await page.evaluate(kind=>window.__qaAnimationEvents.some(event=>event.kind===kind&&event.type==='animationend'&&event.name==='score-exit'&&event.elapsedTime>=.25),event.kind),'Every demo must complete its actual260ms CSS exit');
           if(!next)await overlay.waitFor({state:'hidden'});result.animationEvents++;
         }
+        await appView(page,'watch');
       }
       // Natural expiry is checked separately, with the original 3s hold intact.
-      await page.selectOption('#league-select','nfl');await page.selectOption('#demo-event','touchdown');await page.evaluate(()=>{window.__qaAnimationEvents=[];});await page.locator('#demo-play').click();await page.locator('.score-animation').waitFor({state:'visible'});await page.waitForFunction(()=>window.__qaAnimationEvents.some(event=>event.type==='animationstart'&&event.name==='score-exit'),null,{timeout:5000});await page.locator('.score-animation').waitFor({state:'hidden'});truth(await page.evaluate(()=>window.__qaAnimationEvents.some(event=>event.type==='animationend'&&event.name==='score-exit')),'Natural expiry completes the exit animation');
+      await appView(page,'watch');await page.selectOption('#league-select','nfl');await appView(page,'styles');await page.selectOption('#demo-event','touchdown');await page.evaluate(()=>{window.__qaAnimationEvents=[];});await page.locator('#demo-play').click();await page.locator('#style-animation-preview .score-animation').waitFor({state:'visible'});await page.waitForFunction(()=>window.__qaAnimationEvents.some(event=>event.type==='animationstart'&&event.name==='score-exit'),null,{timeout:5000});await page.locator('#style-animation-preview .score-animation').waitFor({state:'hidden'});truth(await page.evaluate(()=>window.__qaAnimationEvents.some(event=>event.type==='animationend'&&event.name==='score-exit')),'Natural expiry completes the exit animation');await appView(page,'watch');
     });
     await check(`p${pass}:score-feed-failure-stale-reconnect`,async()=>{
       await page.selectOption('#league-select','nba');await waitBoard(page,'#scorebug-preview svg','nba');const before=await page.locator('#scorebug-preview svg .variant-score').allTextContents();
@@ -515,7 +518,7 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
     await multiview.context.close();
 
     const mobile=await makeContext({mobile:true,wakeMode:'success',fullscreenMode:'reject'});
-    const seededPreferences=JSON.stringify({leagueId:'nfl',gameId:'401700000',styleId:'nfl-blades',styleAuto:false,racingRows:22,scale:1.25,orientation:'vertical',favorites:[{leagueId:'nfl',teamId:'3',name:'Chicago Bears',abbreviation:'CHI'}]});
+    const seededPreferences=JSON.stringify({leagueId:'nfl',gameId:'401700000',styleId:'nfl-blades',styleAuto:false,racingRows:22,scale:1.25,orientation:'vertical',appearanceMode:'light',favorites:[{leagueId:'nfl',teamId:'3',name:'Chicago Bears',abbreviation:'CHI'}]});
     await mobile.context.addInitScript(value=>{if(location.protocol==='http:'&&!localStorage.getItem('scorebug.preferences.v2'))localStorage.setItem('scorebug.preferences.v2',value);},seededPreferences);
     const phone=await mobile.context.newPage();activePage=phone;
     await phone.goto(`${baseURL}/standby.html?league=nba&style=nfl-blades&game=nba:qa1`);await waitBoard(phone,'.standby-scorebug svg','nba','nfl-blades');
@@ -527,6 +530,14 @@ export async function runFlows({browser,engine,baseURL,passes,outDir,directories
       const state=await phone.evaluate(()=>JSON.parse(localStorage.getItem('scorebug.standby.v1')));equal(state.slots.map(slot=>slot.gameId),['nba:qa1','nba:qa2','nba:qa1','nba:qa2']);equal([...new Set(state.slots.map(slot=>slot.styleId))],['nfl-blades']);
       await phone.reload();await phone.waitForFunction(()=>document.querySelectorAll('.standby-scorebug svg').length===4);equal((await phone.evaluate(()=>JSON.parse(localStorage.getItem('scorebug.standby.v1')))).slots,state.slots);
       equal(await phone.evaluate(()=>localStorage.getItem('scorebug.preferences.v2')),seededPreferences,'Standby choices must not replace saved main-view preferences');
+      await phone.waitForFunction(()=>document.documentElement.dataset.theme==='light');
+      const footerContrast=await phone.locator('.slot-play').first().evaluate(node=>{
+        const parse=value=>value.match(/[\d.]+/g).slice(0,3).map(Number);
+        const luminance=color=>parse(color).map(channel=>channel/255).map(channel=>channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4).reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);
+        const foreground=luminance(getComputedStyle(node).color),background=luminance(getComputedStyle(node.closest('.standby-card')).backgroundColor);
+        return(Math.max(foreground,background)+.05)/(Math.min(foreground,background)+.05);
+      });
+      truth(footerContrast>=4.5,`Light Multiview play text meets WCAG AA contrast (${footerContrast.toFixed(2)}:1)`);
       await phone.locator('.slot-configure').nth(3).click();await phone.locator('#slot-remove').click();equal(await phone.locator('.standby-card').count(),3);
       await phone.locator('#standby-add').click();await phone.selectOption('#slot-league','nba');await phone.locator('#slot-done').click();equal(await phone.locator('.standby-card').count(),4);
     });

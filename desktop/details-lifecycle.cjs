@@ -34,11 +34,16 @@ class DetailsLifecycle {
     return owner && owner === this.owner ? this.phase : 'closed';
   }
 
-  open(owner) {
+  open(owner, { instant = false } = {}) {
     if (!owner) return;
     this.clearTimer();
     this.owner = owner;
     const generation = ++this.generation;
+    if (instant) {
+      this.phase = 'open';
+      this.onPhase(owner, this.phase);
+      return;
+    }
     this.phase = 'opening';
     this.onPhase(owner, this.phase);
     this.timer = this.timers.setTimeout(() => {

@@ -144,7 +144,7 @@ export function placeDetailsBlade(anchor, side, viewport = { width: innerWidth, 
 export function attachDetailsHover(target, { native = false, enabled = () => true, defaultSide = () => 'home' } = {}) {
   let panel = null, frame = null, side = null, pendingSide = null, queuedSide = null, phase = 'closed';
   let opening, closing, retiring, entering, positioning, loaded = false, focusStay = false, dismissedSide = null;
-  let nativeOpen = false, nativeSide = null;
+  let nativeOpen = false, nativeSide = null, panelInput = 'pointer';
   const origin = new URL(document.baseURI).origin;
   const panelId = `scorebug-team-blade-${++nextPanel}`;
   const teamElement = (value) => target.querySelector(`[data-details-side="${value}"]`);
@@ -166,21 +166,22 @@ export function attachDetailsHover(target, { native = false, enabled = () => tru
     panel.dataset.direction = presentation.direction;
     panel.dataset.phase = phase;
     panel.style.cssText = `position:fixed;z-index:1000;width:${width}px;height:${height}px;left:${x}px;top:${y}px;clip-path:${bladeOutline(width,height,presentation).clip};`;
-    frame.contentWindow?.postMessage({type:'scorebug:details-presentation',presentation:{...presentation,phase}},origin);
+    frame.contentWindow?.postMessage({type:'scorebug:details-presentation',presentation:{...presentation,input:panelInput,phase}},origin);
     syncAccessibility();
   }
   function schedulePosition() { if (!positioning) positioning=requestAnimationFrame(position); }
   function setPhase(value) { phase=value; position(); }
-  function reveal() {
+  function reveal({ instant = false } = {}) {
     clearTimeout(retiring); clearTimeout(entering); queuedSide=null;
     if (!panel || !loaded) return;
+    if (instant) { setPhase('open'); return; }
     setPhase('opening');
     entering=setTimeout(()=>{if(panel && phase==='opening')setPhase('open');},BLADE_OPEN_MS);
   }
   function remove({restoreFocus=false}={}) {
     const previous=side;
     clearTimeout(entering);clearTimeout(retiring);
-    panel?.remove();panel=null;frame=null;side=null;phase='closed';loaded=false;queuedSide=null;
+    panel?.remove();panel=null;frame=null;side=null;phase='closed';loaded=false;queuedSide=null;panelInput='pointer';
     syncAccessibility();
     if(restoreFocus && previous)teamElement(previous)?.focus({preventScroll:true});
   }
@@ -200,25 +201,27 @@ export function attachDetailsHover(target, { native = false, enabled = () => tru
       if(next && enabled()){
         phase='closed';side=next;queuedSide=null;
         frame.title=side==='comparison'?'Game comparison':`${side==='away'?'Away':'Home'} team stats`;
-        position();requestAnimationFrame(reveal);
+        position();requestAnimationFrame(()=>reveal({instant:focusStay}));
       }else remove({restoreFocus});
     },BLADE_CLOSE_MS+30);
   }
-  function open(value=defaultSide(),{focus=false}={}) {
+  function open(value=defaultSide(),{focus=false,input='pointer'}={}) {
     clearTimeout(opening);clearTimeout(closing);pendingSide=null;
     if(!enabled())return;
+    input=input==='keyboard'?'keyboard':'pointer';
+    panelInput=input;
     value=['away','home','comparison'].includes(value)?value:'home';
-    if(native){window.scorebugDesktop?.showDetails?.(value);return;}
+    if(native){window.scorebugDesktop?.showDetails?.(value,input);return;}
     dismissedSide=null;focusStay=focusStay||focus;
-    if(panel && side!==value){close({switchTo:value});return;}
-    if(panel){queuedSide=null;if(phase==='closing')reveal();else position();return;}
+    if(panel && side!==value){queuedSide=value;if(input==='keyboard'){clearTimeout(retiring);phase='closed';side=value;frame.title=side==='comparison'?'Game comparison':`${side==='away'?'Away':'Home'} team stats`;position();reveal({instant:true});}else close({switchTo:value});return;}
+    if(panel){queuedSide=null;if(phase==='closing')reveal({instant:input==='keyboard'});else {position();if(input==='keyboard')reveal({instant:true});}return;}
     side=value;phase='closed';loaded=false;
     panel=document.createElement('div');panel.className='details-popover';panel.id=panelId;
     frame=document.createElement('iframe');frame.title=side==='comparison'?'Game comparison':`${side==='away'?'Away':'Home'} team stats`;
-    const url=new URL('/details.html',document.baseURI);url.searchParams.set('embedded','1');url.searchParams.set('side',side);
+    const url=new URL('/details.html',document.baseURI);url.searchParams.set('embedded','1');url.searchParams.set('side',side);url.searchParams.set('input',input);
     frame.src=url.href;frame.style.cssText='width:100%;height:100%;display:block;border:0;background:transparent;color-scheme:dark;';
     const created=panel;
-    frame.addEventListener('load',()=>{if(panel!==created)return;loaded=true;position();if(phase!=='closing')requestAnimationFrame(reveal);});
+    frame.addEventListener('load',()=>{if(panel!==created)return;loaded=true;position();if(phase!=='closing')requestAnimationFrame(()=>reveal({instant:input==='keyboard'}));});
     panel.append(frame);document.body.append(panel);position();
     panel.addEventListener('pointerenter',()=>{clearTimeout(opening);clearTimeout(closing);if(phase==='closing'&&!queuedSide)reveal();});
     panel.addEventListener('pointerleave',delayedClose);
@@ -239,7 +242,7 @@ export function attachDetailsHover(target, { native = false, enabled = () => tru
   target.addEventListener('keydown',event=>{
     if(event.key!=='Enter'&&event.key!==' ')return;
     const team=event.target.closest?.('[data-details-side]');
-    if(team){event.preventDefault();open(team.dataset.detailsSide,{focus:true});}
+    if(team){event.preventDefault();open(team.dataset.detailsSide,{focus:true,input:'keyboard'});}
   });
   if(!native){
     target.addEventListener('pointermove',event=>{
@@ -250,11 +253,11 @@ export function attachDetailsHover(target, { native = false, enabled = () => tru
     target.addEventListener('pointerleave',()=>{dismissedSide=null;delayedClose();});
     target.addEventListener('focusin',event=>{const team=event.target.closest?.('[data-details-side]');if(team){focusStay=true;schedule(team.dataset.detailsSide);}});
     target.addEventListener('focusout',event=>{if(!target.contains(event.relatedTarget)&&event.relatedTarget!==frame){focusStay=false;delayedClose();}});
-    target.addEventListener('click',event=>{const team=event.target.closest?.('[data-details-side]');if(team)open(team.dataset.detailsSide,{focus:event.detail===0||event.pointerType==='touch'});});
+    target.addEventListener('click',event=>{const team=event.target.closest?.('[data-details-side]');if(team)open(team.dataset.detailsSide,{focus:event.detail===0||event.pointerType==='touch',input:event.detail===0?'keyboard':'pointer'});});
     window.addEventListener('resize',schedulePosition);
     window.addEventListener('scroll',schedulePosition,{passive:true});
     window.addEventListener('message',event=>{if(event.origin===origin&&event.source===frame?.contentWindow&&event.data?.type==='scorebug:close-details')close({restoreFocus:true});});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape')close({restoreFocus:true});});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')close({restoreFocus:true,immediate:true});});
     document.addEventListener('pointerdown',event=>{if(panel&&!target.contains(event.target)&&!panel.contains(event.target)){focusStay=false;close();}});
     window.addEventListener('pagehide',()=>close({immediate:true}));
     new ResizeObserver(schedulePosition).observe(target);

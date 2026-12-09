@@ -11,11 +11,13 @@ import { observeSearchableSelects } from './searchable-select.js';
 import { readCustomScorebugState, customScorebugTheme, listenCustomScorebugState } from './custom-scorebugs.js';
 import { normalizePreferencePatch } from './preferences-model.js';
 import { applyScorebugThemeFrame } from './game-theme.js';
+import { createAppearanceController } from './appearance.js';
 
 const $ = id => document.getElementById(id);
 observeSearchableSelects();
-const themePreferenceFields=['themeMode','themeColor','redZoneAccent'];
-const themeDefaults={themeMode:'possession',themeColor:'#245e46',redZoneAccent:true};
+const appearance=createAppearanceController(document);
+const themePreferenceFields=['themeMode','themeColor','redZoneAccent','appearanceMode'];
+const themeDefaults={themeMode:'possession',themeColor:'#245e46',redZoneAccent:true,appearanceMode:'system'};
 const themeValues=value=>{
   let saved=value;
   if(typeof saved==='string'){try{saved=JSON.parse(saved);}catch{return {};}}
@@ -27,11 +29,13 @@ const readThemePreferences=()=>{
   catch{return {};}
 };
 let themePreferences={...themeDefaults,...readThemePreferences()};
+appearance.set(themePreferences.appearanceMode);
 if(typeof window.scorebugDesktop?.getPreferences==='function'){
   try{themePreferences={...themePreferences,...themeValues(await window.scorebugDesktop.getPreferences())};}catch{/* Local theme preferences remain available. */}
 }
 function syncThemePreferences(value){
   themePreferences={...themePreferences,...themeValues(value)};
+  appearance.set(themePreferences.appearanceMode);
   renderBoard();
 }
 try{const themeChannel=new BroadcastChannel('scorebug.preferences.v2');themeChannel.onmessage=event=>syncThemePreferences(event.data);}catch{/* Storage updates remain available. */}

@@ -1,7 +1,8 @@
 import { saveUserState } from './user-state-storage.js';
+import { MAX_CUSTOM_DESIGNS } from './release-capabilities.js';
 
 export const CUSTOM_SCOREBUGS_KEY = 'scorebug.custom-scorebugs.v1';
-export const MAX_CUSTOM_SCOREBUGS = 12;
+export const MAX_CUSTOM_SCOREBUGS = MAX_CUSTOM_DESIGNS;
 
 export const DEFAULT_CUSTOM_SCOREBUG = Object.freeze({
   name: 'My scorebug', panelMode: 'team', awayColor: '#24394a', homeColor: '#c51636',
@@ -13,6 +14,27 @@ const safeText = (value, length = 40) => typeof value === 'string'
   ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, length) : '';
 const safeId = value => typeof value === 'string' && /^custom-[a-z0-9-]{6,52}$/.test(value) ? value : null;
 const safeColor = (value, fallback) => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : fallback;
+const DESIGN_KEYS = new Set(['id', 'name', 'panelMode', 'awayColor', 'homeColor', 'backgroundColor', 'accentColor', 'textColor', 'shape', 'font', 'showLogos']);
+
+/** Validate the exported interchange format before normalization can apply defaults. */
+export function parseCustomScorebugImport(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1
+    || !value.design || typeof value.design !== 'object' || Array.isArray(value.design)) {
+    throw new TypeError('Choose a Scorebug design file with version 1.');
+  }
+  const input = value.design;
+  if (Object.keys(input).some(key => !DESIGN_KEYS.has(key))) throw new TypeError('The design contains unsupported fields.');
+  if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 40
+    || !['team', 'custom'].includes(input.panelMode)
+    || !['awayColor', 'homeColor', 'backgroundColor', 'accentColor', 'textColor'].every(key => typeof input[key] === 'string' && /^#[\da-f]{6}$/i.test(input[key]))
+    || !['angled', 'square', 'rounded'].includes(input.shape)
+    || !['blades', 'condensed', 'classic', 'mono'].includes(input.font)
+    || typeof input.showLogos !== 'boolean'
+    || (Object.hasOwn(input, 'id') && !safeId(input.id))) {
+    throw new TypeError('The design has missing or invalid fields.');
+  }
+  return normalizeCustomScorebug(input);
+}
 
 export function normalizeCustomScorebug(value, index = 0) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;

@@ -42,6 +42,12 @@ test('theme preferences accept only the supported modes, colors, and red-zone to
   assert.throws(() => cleanPatch({ redZoneAccent: 'yes' }), /redZoneAccent/);
 });
 
+test('appearance mode is validated independently from the legacy dark-mode setting', () => {
+  for (const appearanceMode of ['system', 'light', 'dark']) assert.deepEqual(cleanPatch({ appearanceMode }), { appearanceMode });
+  assert.throws(() => cleanPatch({ appearanceMode: 'sepia' }), /appearance mode/i);
+  assert.deepEqual(cleanPatch({ darkMode: true }), { darkMode: true });
+});
+
 test('Legacy desktop data retains row preferences and falls back to NFL and Blades', async () => {
   const { normalizePreferencePatch } = await import('../public/preferences-model.js');
   for (const racingRows of [3,6,20,22,40,60]) for (const styleAuto of [false,true]) {

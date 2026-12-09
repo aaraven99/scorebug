@@ -1,3 +1,22 @@
+# Scorebug 2.2.0
+
+- **Simpler Watch and Styles views** give the game picker one league control and
+  keep animation demos with the scorebug preview in Styles.
+- **Appearance settings** support system, light, and dark themes with consistent
+  application and Game Center surfaces.
+- **Custom Blades designs** have safer creation, import validation, persistence,
+  and save-failure feedback.
+- **Windows-only native desktop support** keeps installer, portable build,
+  updater verification, and native smoke coverage. The release workflow now
+  publishes only when manually dispatched with its publish option enabled.
+- **Release capabilities** keep NFL, NBA, college football, and Blades as the
+  current selectable catalog while retaining historical renderer fixtures for
+  regression checks.
+
+Older entries below document past releases and their original artifacts. They
+are historical records; current product pages and future releases cover Windows
+desktop and browser versions.
+
 # Scorebug 2.1.21
 
 - **Update notifications** now appear as a persistent toast inside Scorebug Settings, with in-app update and Later actions instead of a separate system dialog.

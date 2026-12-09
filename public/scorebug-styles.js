@@ -1,3 +1,5 @@
+import { ENABLED_SCOREBUG_STYLE_IDS } from './release-capabilities.js';
+
 /** User-supplied Scorebug Reference Atlas (2026), pages 3–38.
  * Independent responsive interpretations, not broadcaster assets.
  * A style changes presentation; the sport always owns its rules and data. */
@@ -92,10 +94,10 @@ const descriptions={blades:'Slanted team panels with a centered game clock benea
 const atlasStyles=entries.map(([referenceNumber,id,name,sport,network,era,referencePage,family,variant])=>Object.freeze({id,name,label:name,sport,network,era,referenceNumber,referencePage,family,variant,description:descriptions[family]}));
 const originalStyles=[Object.freeze({id:'f1-pitwall',name:'Pitwall',label:'Pitwall',sport:'racing',network:'Scorebug Original',era:'2026',referenceNumber:null,referencePage:null,family:'timing',variant:'pitwall',description:'A detailed timing tower for reported Formula 1 race data.'})];
 export const SCOREBUG_STYLES=Object.freeze([...atlasStyles,...originalStyles]);
-export const SUPPORTED_SCOREBUG_STYLES=Object.freeze(SCOREBUG_STYLES.filter(style=>style.id===DEFAULT_STYLE));
+export const SUPPORTED_SCOREBUG_STYLES=Object.freeze(SCOREBUG_STYLES.filter(style=>ENABLED_SCOREBUG_STYLE_IDS.includes(style.id)));
 const byId=new Map(SCOREBUG_STYLES.map(style=>[style.id,style]));
 export function getScorebugStyle(id){return byId.get(id)||byId.get(DEFAULT_STYLE);}
 export function isScorebugStyle(id){return byId.has(id);}
 export function stylesForSport(sport){return SCOREBUG_STYLES.filter(style=>style.sport===sport);}
-export function defaultStyleForSport(sport){return({football:DEFAULT_STYLE,basketball:'nba-nbc-pods',baseball:'mlb-fox-logo-pod',hockey:'nhl-tnt-simple-box',soccer:'soccer-premier-league',racing:'f1-rounded-tower',tennis:'tennis-wimbledon-green',cricket:'cricket-sky-blue',rugby:'rugby-super-rugby',golf:'golf-pga-mini',volleyball:'volleyball-vnl'})[sport]||DEFAULT_STYLE;}
+export function defaultStyleForSport(){return DEFAULT_STYLE;}
 export function styleDescription(styleId,game){const style=getScorebugStyle(styleId),sport=game?.sport||'football';return `Inspired by a broadcast layout from ${style.era.replace(/ example$/, '')}. ${style.description}${style.sport!==sport?' Adapted to the selected sport; its own scores and statistics are retained.':''}`;}
