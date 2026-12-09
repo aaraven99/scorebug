@@ -11,6 +11,7 @@ const { UpdateController } = require('./updates.cjs');
 const { DetailsLifecycle } = require('./details-lifecycle.cjs');
 const { cleanPatch, cleanSavedPreferences, cleanDetailsContext, cleanDetailsRegions, setFavoriteStyleCatalog } = require('./preferences.cjs');
 
+const BACKGROUND_PREFERENCE_VERSION = 1;
 const DEFAULTS = Object.freeze({
   gameId: null,
   leagueId: 'nfl',
@@ -28,7 +29,8 @@ const DEFAULTS = Object.freeze({
   themeColor: '#245e46',
   redZoneAccent: true,
   autoFavoriteTeams: true,
-  autoStartFavoriteGames: false,
+  autoStartFavoriteGames: true,
+  backgroundPreferenceVersion: BACKGROUND_PREFERENCE_VERSION,
   showTaskbarScore: false,
   team: null,
   date: null,
@@ -120,7 +122,12 @@ function readPreferences() {
   try {
     if (fs.statSync(preferencesPath).size > 64 * 1024) return;
     const saved = JSON.parse(fs.readFileSync(preferencesPath, 'utf8'));
+    const savedBackgroundPreferenceVersion = Number.isSafeInteger(saved?.backgroundPreferenceVersion) ? saved.backgroundPreferenceVersion : 0;
     preferences = { ...DEFAULTS, ...supportedNativePreferences(cleanSavedPreferences(saved)), ...normalizePreferencePatch({ fantasyLineup: saved.fantasyLineup }) };
+    if (savedBackgroundPreferenceVersion < BACKGROUND_PREFERENCE_VERSION) {
+      preferences.autoStartFavoriteGames = true;
+      preferences.backgroundPreferenceVersion = BACKGROUND_PREFERENCE_VERSION;
+    }
     preferences.orientation = preferences.anchor ? orientationForAnchor(preferences.anchor) : saved.orientation === 'vertical' ? 'vertical' : 'horizontal';
     preferences.contentAlignment = contentAlignmentForAnchor(preferences.anchor, saved.contentAlignment);
     if (saved.bounds && ['x', 'y', 'width', 'height'].every((key) => Number.isFinite(saved.bounds[key]))) {
