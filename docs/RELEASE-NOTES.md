@@ -1,3 +1,7 @@
+# Scorebug 2.2.1
+
+- **Background favorite monitoring** is enabled by default in the Windows desktop app. Scorebug starts hidden at sign-in, stays in the tray when its window closes, and shows the floating board when a favorite game goes live. Existing installs migrate to the new default once; Settings still lets you turn it off.
+
 # Scorebug 2.2.0
 
 - **Simpler Watch and Styles views** give the game picker one league control and

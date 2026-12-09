@@ -12,6 +12,8 @@ Keep a live score above your other apps. Follow NFL, college football, and NBA g
 
 **Windows:** quit an older copy if it is running, open the installer, then open Scorebug. Future versions download automatically and install when you quit. You can also choose **Restart to update** in Settings. Your preferences carry over.
 
+The installed desktop app starts in the background when you sign in, stays in the tray when its window closes, and opens the floating board when a favorite team starts playing. Manage this behavior in **Settings → Appearance and behavior**. Your computer needs to be awake and online for live favorites to be monitored.
+
 
 Prefer a Windows app without an installer? [Download the portable ZIP](https://github.com/aaraven99/scorebug/releases/latest/download/Scorebug-Portable-Windows.zip), extract it, and open the Scorebug-Portable application. Portable copies need manual updates.
 
